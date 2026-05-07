@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}Notification Settings · NetMonitor NOC{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <div class="flex justify-between items-end mb-md pb-sm border-b border-slate-800">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
+        <span class="material-symbols-outlined text-blue-400">notifications</span>
+        Notification Settings
+      </h1>
+      <p class="text-body-sm text-slate-500 mt-1">Email recipients for down-state alerts</p>
+    </div>
+  </div>
+
+  <div class="panel mb-md">
+    <div class="panel-header"><h3>Add Recipient</h3></div>
+    <div class="panel-body">
+      <form method="post" class="space-y-4">
+        {% csrf_token %}
+        {% for field in form %}
+        <div>
+          {% if field.field.widget.input_type == 'checkbox' %}
+            <div class="flex items-center gap-2 pt-2">{{ field }}<label for="{{ field.id_for_label }}" class="m-0" style="text-transform:none; letter-spacing:0; font-family:'Inter'; font-size:13px; font-weight:500; color:#dae2fd;">{{ field.label }}</label></div>
+          {% else %}
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+          {% endif %}
+          {% for error in field.errors %}<p class="text-[11px] text-error mt-1 data-mono">⚠ {{ error }}</p>{% endfor %}
+        </div>
+        {% endfor %}
+        <div class="flex justify-end pt-2"><button type="submit" class="btn-noc-primary"><span class="material-symbols-outlined text-[16px]">add</span>Add</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <h3>Active Recipients</h3>
+      <span class="text-[11px] data-mono text-slate-500">{{ notification_settings|length }}</span>
+    </div>
+    <table class="noc-table">
+      <thead>
+        <tr>
+          <th>Email Address</th>
+          <th style="width: 120px;">State</th>
+          <th style="width: 60px;"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ns in notification_settings %}
+        <tr {% cycle '' 'class="alt"' %}>
+          <td class="mono text-on-surface">{{ ns.email }}</td>
+          <td>{% if ns.is_active %}<span class="pill-status pill-up">ACTIVE</span>{% else %}<span class="pill-status pill-unknown">INACTIVE</span>{% endif %}</td>
+          <td>
+            <form method="post" action="{% url 'notification_delete' ns.pk %}" class="m-0">
+              {% csrf_token %}
+              <button type="submit" class="btn-noc-icon danger" title="Remove"><span class="material-symbols-outlined text-[18px]">delete</span></button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3" class="text-center text-slate-500" style="padding: 32px;">No recipients configured.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

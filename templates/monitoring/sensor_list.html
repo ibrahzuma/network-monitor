@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% block title %}Sensors · NetMonitor NOC{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-end mb-md pb-sm border-b border-slate-800">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
+      <span class="material-symbols-outlined text-blue-400">sensors</span>
+      Sensors
+    </h1>
+    <p class="text-body-sm text-slate-500 mt-1">{{ sensors.count }} sensor{{ sensors.count|pluralize }}{% if request.GET.status or request.GET.type %} (filtered){% endif %}</p>
+  </div>
+  <div class="flex gap-2">
+    {% if user.can_write %}<a href="{% url 'sensor_create' %}" class="btn-noc-primary"><span class="material-symbols-outlined text-[16px]">add</span>New Sensor</a>{% endif %}
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="panel mb-md">
+  <div class="panel-body" style="padding: 12px 16px;">
+    <form method="get" class="flex flex-wrap gap-2 items-end">
+      <div style="width: 180px;">
+        <label>Status</label>
+        <select name="status">
+          <option value="">All Status</option>
+          <option value="up" {% if request.GET.status == 'up' %}selected{% endif %}>Up</option>
+          <option value="down" {% if request.GET.status == 'down' %}selected{% endif %}>Down</option>
+          <option value="warning" {% if request.GET.status == 'warning' %}selected{% endif %}>Warning</option>
+          <option value="unknown" {% if request.GET.status == 'unknown' %}selected{% endif %}>Unknown</option>
+        </select>
+      </div>
+      <div style="width: 180px;">
+        <label>Probe Type</label>
+        <select name="type">
+          <option value="">All Types</option>
+          <option value="ping" {% if request.GET.type == 'ping' %}selected{% endif %}>Ping</option>
+          <option value="http" {% if request.GET.type == 'http' %}selected{% endif %}>HTTP</option>
+          <option value="cpu" {% if request.GET.type == 'cpu' %}selected{% endif %}>CPU</option>
+        </select>
+      </div>
+      <button type="submit" class="btn-noc-secondary"><span class="material-symbols-outlined text-[16px]">filter_alt</span>Apply</button>
+      {% if request.GET.status or request.GET.type %}
+      <a href="{% url 'sensor_list' %}" class="btn-noc-icon" title="Clear filters"><span class="material-symbols-outlined text-[18px]">clear</span></a>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+<form method="post" action="{% url 'sensor_bulk_delete' %}" id="sensor-bulk-form" onsubmit="return confirm('Delete the selected sensors? This cascades to all their results and alerts.');">
+  {% csrf_token %}
+
+  {% if user.is_admin %}
+  <div class="panel mb-md">
+    <div class="panel-body" style="padding: 10px 16px;">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-3">
+          <label class="m-0 flex items-center gap-2" style="text-transform:none; letter-spacing:0; font-family:'Inter';">
+            <input type="checkbox" id="sensor-select-all" onchange="toggleAllSensors(this)"/>
+            <span class="text-slate-300 text-sm">Select all on this page</span>
+          </label>
+          <span id="sensor-selection-count" class="text-[11px] data-mono text-slate-500">0 selected</span>
+        </div>
+        <button type="submit" class="btn-noc-danger" id="sensor-bulk-btn" disabled>
+          <span class="material-symbols-outlined text-[16px]">delete_sweep</span>Delete Selected
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="panel">
+    <table class="noc-table">
+      <thead>
+        <tr>
+          {% if user.is_admin %}<th style="width: 40px;"><span class="sr-only">Select</span></th>{% endif %}
+          <th style="width: 40px;">Status</th>
+          <th>Name</th>
+          <th>Device</th>
+          <th>Type</th>
+          <th>Port</th>
+          <th>Response</th>
+          <th>Frequency</th>
+          <th>Last Checked</th>
+          <th style="width: 140px;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sensor in sensors %}
+        <tr data-sensor-id="{{ sensor.pk }}" {% cycle '' 'class="alt"' %}>
+          {% if user.is_admin %}
+          <td><input type="checkbox" name="selected_ids" value="{{ sensor.pk }}" class="sensor-cb" onchange="updateSensorSelection()"/></td>
+          {% endif %}
+          <td><span class="dot dot-{{ sensor.status }}"></span></td>
+          <td class="font-bold"><a href="{% url 'sensor_detail' sensor.pk %}" class="hover:underline">{{ sensor.name }}</a></td>
+          <td class="text-slate-400">{{ sensor.device.name }}</td>
+          <td class="text-slate-400 mono uppercase text-xs">{{ sensor.type_label }}</td>
+          <td class="mono">{% if sensor.port %}<span class="text-blue-400">{{ sensor.port }}</span>{% else %}<span class="text-slate-600">default</span>{% endif %}</td>
+          <td class="mono">{% if sensor.last_response_time %}{{ sensor.last_response_time|floatformat:1 }} ms{% else %}<span class="text-slate-500">—</span>{% endif %}</td>
+          <td class="mono text-slate-400">{{ sensor.frequency }}s</td>
+          <td class="text-slate-500 mono">{% if sensor.last_checked %}{{ sensor.last_checked|timesince }} ago{% else %}<span class="text-error">NEVER</span>{% endif %}</td>
+          <td>
+            <div class="flex gap-1">
+              <a href="{% url 'sensor_detail' sensor.pk %}" class="btn-noc-icon" title="View"><span class="material-symbols-outlined text-[18px]">visibility</span></a>
+              {% if user.can_write %}
+                <a href="{% url 'sensor_edit' sensor.pk %}" class="btn-noc-icon" title="Edit"><span class="material-symbols-outlined text-[18px]">edit</span></a>
+                <a href="{% url 'sensor_delete' sensor.pk %}" class="btn-noc-icon danger" title="Delete"><span class="material-symbols-outlined text-[18px]">delete</span></a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="{% if user.is_admin %}10{% else %}9{% endif %}" style="padding: 48px;">
+            <div class="empty-noc" style="padding: 0;">
+              <span class="material-symbols-outlined">sensors_off</span>
+              <p class="text-slate-500 mb-3">No sensors match your filters.</p>
+              <a href="{% url 'sensor_create' %}" class="btn-noc-primary"><span class="material-symbols-outlined text-[16px]">add</span>New Sensor</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</form>
+
+<script>
+  // Live: update rows on netmonitor:sensor events
+  document.addEventListener('netmonitor:sensor', (e) => {
+    const ev = e.detail;
+    const row = document.querySelector(`tr[data-sensor-id="${ev.sensor_id}"]`);
+    if (!row) return;
+    const cells = row.children;
+    const offset = row.querySelector('.sensor-cb') ? 1 : 0;  // checkbox col when admin
+    const dot = cells[offset]?.querySelector('.dot');
+    if (dot) dot.className = `dot dot-${ev.status}`;
+    const respCell = cells[offset + 5];
+    if (respCell && ev.response_time !== null && ev.response_time !== undefined) {
+      respCell.innerHTML = `<span class="mono">${Number(ev.response_time).toFixed(1)} ms</span>`;
+    }
+    const lastCell = cells[offset + 7];
+    if (lastCell) lastCell.innerHTML = `<span class="text-slate-500 mono">just now</span>`;
+    // brief flash
+    row.style.transition = 'background-color .8s';
+    row.style.backgroundColor = 'rgba(78, 222, 163, 0.10)';
+    setTimeout(() => { row.style.backgroundColor = ''; }, 800);
+  });
+
+  function updateSensorSelection() {
+    const n = document.querySelectorAll('.sensor-cb:checked').length;
+    document.getElementById('sensor-selection-count').textContent = n + ' selected';
+    document.getElementById('sensor-bulk-btn').disabled = n === 0;
+  }
+  function toggleAllSensors(masterEl) {
+    document.querySelectorAll('.sensor-cb').forEach(cb => cb.checked = masterEl.checked);
+    updateSensorSelection();
+  }
+</script>
+{% endblock %}

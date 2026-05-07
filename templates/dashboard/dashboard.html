@@ -1,0 +1,287 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard · NetMonitor NOC{% endblock %}
+
+{% block extra_css %}
+<style>
+  .honeycomb { display: grid; grid-template-columns: repeat(auto-fill, 32px); grid-auto-rows: 28px; gap: 4px; }
+  .honey-cell { width: 32px; height: 36px; clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%); transition: filter .2s; }
+  .honey-cell:hover { filter: brightness(1.4); }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Device status counters -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-gutter mb-gutter">
+  <div class="bg-surface-container-low border border-outline-variant p-sm flex items-center justify-between border-l-4 border-l-secondary">
+    <div>
+      <p class="font-h1 font-bold text-secondary text-xl data-mono">{{ devices_up }}</p>
+      <p class="font-data-mono-xs uppercase text-slate-500">Up Devices</p>
+    </div>
+    <span class="material-symbols-outlined text-secondary opacity-50">check_circle</span>
+  </div>
+  <div class="bg-surface-container-low border border-outline-variant p-sm flex items-center justify-between border-l-4 border-l-error">
+    <div>
+      <p class="font-h1 font-bold text-error text-xl data-mono">{{ devices_down }}</p>
+      <p class="font-data-mono-xs uppercase text-slate-500">Down Devices</p>
+    </div>
+    <span class="material-symbols-outlined text-error opacity-50">error</span>
+  </div>
+  <div class="bg-surface-container-low border border-outline-variant p-sm flex items-center justify-between border-l-4 border-l-tertiary">
+    <div>
+      <p class="font-h1 font-bold text-tertiary text-xl data-mono">{{ devices_warning }}</p>
+      <p class="font-data-mono-xs uppercase text-slate-500">Warning Devices</p>
+    </div>
+    <span class="material-symbols-outlined text-tertiary opacity-50">warning</span>
+  </div>
+  <div class="bg-surface-container-low border border-outline-variant p-sm flex items-center justify-between border-l-4 border-l-outline">
+    <div>
+      <p class="font-h1 font-bold text-outline text-xl data-mono">{{ devices_unknown }}</p>
+      <p class="font-data-mono-xs uppercase text-slate-500">Paused/Unknown Devices</p>
+    </div>
+    <span class="material-symbols-outlined text-outline opacity-50">pause_circle</span>
+  </div>
+</div>
+
+<!-- Bento -->
+<div class="grid grid-cols-12 gap-gutter">
+
+  <!-- Honeycomb -->
+  <div class="col-span-12 lg:col-span-8 bg-surface-container-low border border-outline-variant p-md">
+    <div class="flex justify-between items-center mb-md border-b border-slate-800 pb-sm">
+      <div>
+        <h2 class="font-h2 text-on-surface flex items-center gap-2">
+          <span class="material-symbols-outlined text-blue-400">dns</span>
+          Device Status
+        </h2>
+        <p class="text-body-sm text-slate-500">Real-time status of {{ total_devices }} device{{ total_devices|pluralize }}</p>
+      </div>
+      <div class="flex gap-2">
+        {% if devices_down %}
+          <span class="bg-error/15 text-error text-[10px] px-2 py-0.5 rounded border border-error/30">DEGRADED</span>
+        {% elif devices_warning %}
+          <span class="bg-tertiary/15 text-tertiary text-[10px] px-2 py-0.5 rounded border border-tertiary/30">WARNING</span>
+        {% else %}
+          <span class="bg-secondary/15 text-secondary text-[10px] px-2 py-0.5 rounded border border-secondary/30">OPERATIONAL</span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="honeycomb py-sm">
+      {% for d in device_statuses %}
+        <a href="{% url 'device_list' %}?device={{ d.pk }}" data-device-id="{{ d.pk }}" data-device-status="{{ d.status }}" class="honey-cell{% if d.status == 'up' %} bg-secondary{% elif d.status == 'down' %} bg-error animate-pulse shadow-[0_0_8px_rgba(255,180,171,0.5)]{% elif d.status == 'warning' %} bg-tertiary shadow-[0_0_8px_rgba(255,185,95,0.4)]{% else %} bg-outline-variant{% endif %}" title="{{ d.name }} · {{ d.group }} · {{ d.address }} · {{ d.status|upper }} — click to open"></a>
+      {% empty %}
+        <div class="col-span-full text-center py-8 text-slate-500 font-mono text-xs">No devices registered yet.</div>
+      {% endfor %}
+    </div>
+    <div class="mt-xl grid grid-cols-3 gap-md border-t border-slate-800 pt-md">
+      <div>
+        <p class="font-data-mono-xs text-slate-500 uppercase">Total Devices</p>
+        <div class="flex items-end gap-2 mt-1"><span class="font-data-lg text-blue-400 data-mono">{{ total_devices }}</span></div>
+      </div>
+      <div>
+        <p class="font-data-mono-xs text-slate-500 uppercase">Avg Latency</p>
+        <div class="flex items-end gap-2 mt-1"><span class="font-data-lg text-blue-400 data-mono">{{ avg_rt }} ms</span><span class="text-[10px] text-slate-500">last 200 checks</span></div>
+      </div>
+      <div>
+        <p class="font-data-mono-xs text-slate-500 uppercase">Online Devices</p>
+        <div class="flex items-end gap-2 mt-1"><span class="font-data-lg text-blue-400 data-mono">{{ devices_up }}/{{ total_devices }}</span>{% if devices_down %}<span class="text-[10px] text-error">⚠ {{ devices_down }} OFFLINE</span>{% endif %}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Critical Alarms -->
+  <div class="col-span-12 lg:col-span-4 bg-surface-container-low border border-outline-variant flex flex-col">
+    <div class="p-md border-b border-slate-800 bg-slate-900/50">
+      <h2 class="font-h2 text-on-surface flex items-center justify-between">
+        <span class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-error">priority_high</span>Critical Alarms
+        </span>
+        {% if active_alerts_count %}
+          <span class="text-[11px] font-mono text-on-error bg-error px-2 py-0.5 rounded-full">{{ active_alerts_count }} ACTIVE</span>
+        {% else %}
+          <span class="text-[11px] font-mono text-secondary bg-secondary/15 border border-secondary/30 px-2 py-0.5 rounded-full">CLEAR</span>
+        {% endif %}
+      </h2>
+    </div>
+    <div class="flex-1 overflow-y-auto">
+      {% for alert in recent_alerts %}
+      <div class="p-sm bg-error-container/10 border-l-4 border-l-error hover:bg-error-container/20 transition-colors">
+        <div class="flex justify-between items-start">
+          <p class="font-data-base text-error font-bold data-mono">{{ alert.sensor.device.name|upper }}</p>
+          <span class="font-data-mono-xs text-slate-500">{{ alert.timestamp|timesince }}</span>
+        </div>
+        <p class="text-body-sm text-on-surface-variant mt-1">{{ alert.message|truncatewords:18 }}</p>
+        <div class="flex gap-2 mt-2">
+          <form method="post" action="{% url 'alert_resolve' alert.pk %}" class="m-0 inline">
+            {% csrf_token %}
+            <button type="submit" class="text-[10px] uppercase font-bold text-error border border-error/30 px-2 py-0.5 hover:bg-error hover:text-on-error transition-colors">Acknowledge</button>
+          </form>
+          <a href="{% url 'sensor_detail' alert.sensor.pk %}" class="text-[10px] uppercase font-bold text-slate-400 border border-slate-700 px-2 py-0.5 hover:bg-slate-700 transition-colors">Details</a>
+        </div>
+      </div>
+      {% empty %}
+      <div class="p-md text-center py-12">
+        <span class="material-symbols-outlined text-secondary text-4xl">verified</span>
+        <p class="text-body-sm text-slate-400 mt-2">All systems operational.</p>
+        <p class="text-body-sm text-slate-500">No active alarms.</p>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="p-2 border-t border-slate-800 bg-slate-950 text-center">
+      <a href="{% url 'alert_list' %}" class="font-data-mono-xs text-blue-500 uppercase hover:underline">View All Alarms ({{ active_alerts_count }})</a>
+    </div>
+  </div>
+
+  <!-- 24h activity SVG -->
+  <div class="col-span-12 lg:col-span-6 bg-surface-container-low border border-outline-variant p-md">
+    <div class="flex justify-between items-center mb-md">
+      <h3 class="font-data-base text-on-surface uppercase tracking-widest">Sensor Activity (24h)</h3>
+      <span class="font-data-mono-xs text-slate-500 data-mono">{{ total_checks_24h }} checks</span>
+    </div>
+    <div class="h-40 relative overflow-hidden bg-slate-950 border border-slate-900">
+      <svg id="thrChart" class="w-full h-full" preserveAspectRatio="none" viewBox="0 0 1000 100"></svg>
+      <div class="absolute top-2 left-2 font-data-mono-xs text-slate-500 data-mono" id="thrMax">—</div>
+      <div class="absolute bottom-2 left-2 font-data-mono-xs text-slate-500 data-mono">0</div>
+    </div>
+  </div>
+
+  <!-- Latency by probe type -->
+  <div class="col-span-12 lg:col-span-6 bg-surface-container-low border border-outline-variant p-md">
+    <div class="flex justify-between items-center mb-md">
+      <h3 class="font-data-base text-on-surface uppercase tracking-widest">Latency by Probe Type</h3>
+      <span class="material-symbols-outlined text-slate-500 text-sm">tune</span>
+    </div>
+    <div class="h-40 relative overflow-hidden bg-slate-950 border border-slate-900 flex items-center justify-center">
+      <div class="grid grid-cols-3 gap-x-lg gap-y-md text-center w-full px-md py-2">
+        {% for t in type_latency %}
+        <div>
+          <p class="font-data-mono-xs text-slate-500 uppercase truncate" title="{{ t.label }}">{{ t.label }}</p>
+          {% if t.avg is not None %}
+            <p class="font-data-lg data-mono mt-1 {% if t.avg < 100 %}text-secondary{% elif t.avg < 500 %}text-tertiary{% else %}text-error{% endif %}">{{ t.avg }} ms</p>
+          {% else %}
+            <p class="font-data-lg data-mono text-outline mt-1">—</p>
+          {% endif %}
+        </div>
+        {% empty %}
+        <div class="col-span-3 text-slate-500 text-body-sm">No probe data yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Device inventory -->
+  <div class="col-span-12 panel">
+    <div class="panel-header">
+      <h3>Device Inventory</h3>
+      <div class="flex gap-3">
+        <a href="{% url 'device_list' %}" class="btn-noc-icon" title="View all"><span class="material-symbols-outlined text-[18px]">list</span></a>
+        <a href="{% url 'export_report_csv' %}" class="btn-noc-icon" title="Export CSV"><span class="material-symbols-outlined text-[18px]">download</span></a>
+      </div>
+    </div>
+    <table class="noc-table">
+      <thead>
+        <tr>
+          <th style="width: 40px;">Status</th>
+          <th>Device Name</th>
+          <th>Address</th>
+          <th>Type</th>
+          <th>Group</th>
+          <th>Last Poll</th>
+        </tr>
+      </thead>
+      <tbody class="mono">
+        {% for d in device_rows %}
+        <tr {% cycle '' 'class="alt"' %}>
+          <td><span class="dot dot-{{ d.worst }}"></span></td>
+          <td class="{% if d.worst == 'down' %}text-error{% endif %} font-bold"><a href="{% url 'device_detail' d.pk %}" class="hover:underline">{{ d.name }}</a></td>
+          <td class="text-blue-400">{{ d.address }}</td>
+          <td class="text-slate-400">{{ d.type }}</td>
+          <td class="text-slate-400">{{ d.group }}</td>
+          <td class="{% if d.last_checked %}text-slate-500{% else %}text-error{% endif %}">{% if d.last_checked %}{{ d.last_checked|timesince }} ago{% else %}NEVER{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-slate-500" style="padding: 48px;">No devices registered yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- Floating quick actions -->
+<div class="fixed bottom-lg right-lg flex flex-col gap-sm z-50">
+  <a href="{% url 'sensor_create' %}" class="w-12 h-12 bg-blue-500 text-white rounded shadow-lg flex items-center justify-center hover:bg-blue-600 active:scale-95 transition-all" title="New sensor">
+    <span class="material-symbols-outlined">add</span>
+  </a>
+  <a href="{% url 'report_list' %}" class="w-12 h-12 bg-surface-container-high border border-outline-variant text-on-surface rounded shadow-lg flex items-center justify-center hover:bg-slate-700 active:scale-95 transition-all" title="Reports">
+    <span class="material-symbols-outlined">description</span>
+  </a>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Live updates from /ws/sensors/
+  (function () {
+    const cellMap = new Map();
+    document.querySelectorAll('.honey-cell[data-device-id]').forEach(el => {
+      cellMap.set(parseInt(el.dataset.deviceId, 10), el);
+    });
+
+    function applyCellStatus(el, status) {
+      el.dataset.deviceStatus = status;
+      el.className = el.className.replace(/\bbg-(secondary|error|tertiary|outline-variant)\b/g, '')
+                                  .replace(/animate-pulse/g, '')
+                                  .replace(/shadow-\[[^\]]+\]/g, '')
+                                  .replace(/\s+/g, ' ').trim();
+      if (status === 'up')         el.className += ' bg-secondary';
+      else if (status === 'down')  el.className += ' bg-error animate-pulse shadow-[0_0_8px_rgba(255,180,171,0.5)]';
+      else if (status === 'warning') el.className += ' bg-tertiary shadow-[0_0_8px_rgba(255,185,95,0.4)]';
+      else                         el.className += ' bg-outline-variant';
+      el.style.transition = 'transform .15s';
+      el.style.transform = 'scale(1.25)';
+      setTimeout(() => { el.style.transform = ''; }, 200);
+    }
+
+    document.addEventListener('netmonitor:aggregate', (e) => {
+      const d = e.detail;
+      const set = (id, val) => { const x = document.getElementById(id); if (x && val !== undefined) x.textContent = val; };
+      // Top tiles
+      const tiles = document.querySelectorAll('.font-h1.font-bold');
+      // Update by knowing the order: up devices, down devices, warning devices, unknown
+      if (tiles.length >= 4) {
+        tiles[0].textContent = d.devices_up ?? tiles[0].textContent;
+        tiles[1].textContent = d.devices_down ?? tiles[1].textContent;
+        tiles[2].textContent = d.devices_warning ?? tiles[2].textContent;
+        tiles[3].textContent = d.devices_unknown ?? tiles[3].textContent;
+      }
+      // Per-device cells
+      if (Array.isArray(d.devices)) {
+        d.devices.forEach(it => {
+          const el = cellMap.get(it.id);
+          if (el && el.dataset.deviceStatus !== it.status) applyCellStatus(el, it.status);
+        });
+      }
+    });
+  })();
+
+  // Sensor activity sparkline (initial render only)
+  (function () {
+    const upData = {{ chart_up_data|safe }};
+    const downData = {{ chart_down_data|safe }};
+    const totals = upData.map((u, i) => u + (downData[i] || 0));
+    const max = Math.max(...totals, 1);
+    const W = 1000, H = 100;
+    const stepX = totals.length > 1 ? W / (totals.length - 1) : W;
+    const yOf = v => H - (v / max) * (H - 10);
+    let path = `M0,${H} L0,${yOf(totals[0] || 0)}`;
+    totals.forEach((v, i) => { path += ` L${i * stepX},${yOf(v)}`; });
+    path += ` L${W},${H} Z`;
+    document.getElementById('thrChart').innerHTML = `
+      <path d="${path}" fill="#3b82f6" fill-opacity="0.15" stroke="#3b82f6" stroke-width="1.5"/>
+      <line x1="0" x2="1000" y1="50" y2="50" stroke="#334155" stroke-dasharray="4"/>
+    `;
+    document.getElementById('thrMax').textContent = max + ' ck/h';
+  })();
+</script>
+{% endblock %}

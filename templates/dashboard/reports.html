@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}Reports · NetMonitor NOC{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-end mb-md pb-sm border-b border-slate-800">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
+      <span class="material-symbols-outlined text-blue-400">analytics</span>
+      Reports
+    </h1>
+    <p class="text-body-sm text-slate-500 mt-1">Uptime summary and historical data export</p>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
+  <!-- Export -->
+  <div class="panel">
+    <div class="panel-header"><h3>Export Sensor Data</h3></div>
+    <div class="panel-body">
+      <p class="text-body-sm text-slate-400 mb-4">Download check history as CSV for offline analysis.</p>
+      <form method="get" action="{% url 'export_report_csv' %}" class="space-y-4">
+        <div>
+          <label>Device</label>
+          <select name="device">
+            <option value="">All Devices</option>
+            {% for device in devices %}
+            <option value="{{ device.pk }}">{{ device.name }} ({{ device.address }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label>From</label>
+            <input type="date" name="date_from"/>
+          </div>
+          <div>
+            <label>To</label>
+            <input type="date" name="date_to"/>
+          </div>
+        </div>
+        <div class="flex justify-end pt-2 border-t border-slate-800">
+          <button type="submit" class="btn-noc-primary"><span class="material-symbols-outlined text-[16px]">download</span>Export CSV</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Uptime -->
+  <div class="panel">
+    <div class="panel-header"><h3>Uptime Summary</h3></div>
+    <table class="noc-table">
+      <thead>
+        <tr>
+          <th>Device</th>
+          <th>Total</th>
+          <th>Up</th>
+          <th>Down</th>
+          <th>Uptime %</th>
+        </tr>
+      </thead>
+      <tbody class="mono">
+        {% for r in uptime_reports %}
+        <tr {% cycle '' 'class="alt"' %}>
+          <td class="font-bold text-on-surface">{{ r.device }}</td>
+          <td class="text-slate-400">{{ r.total }}</td>
+          <td class="text-secondary">{{ r.up }}</td>
+          <td class="text-error">{{ r.down }}</td>
+          <td>
+            <div class="flex items-center gap-2">
+              <div class="flex-1 bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                <div class="h-full bg-secondary" style="width: {{ r.uptime_pct }}%"></div>
+              </div>
+              <span class="data-mono text-xs {% if r.uptime_pct >= 99 %}text-secondary{% elif r.uptime_pct >= 80 %}text-tertiary{% else %}text-error{% endif %}" style="width: 50px; text-align: right;">{{ r.uptime_pct }}%</span>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-slate-500" style="padding: 32px;">No data yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,8 @@
+Django>=5.0,<5.1
+psycopg2-binary>=2.9
+python-dotenv>=1.0
+requests>=2.31
+django-q2>=1.6
+django-bootstrap5>=24.1
+django-crispy-forms>=2.1
+crispy-bootstrap5>=2024.2

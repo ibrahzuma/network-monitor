@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>{% block title %}NetMonitor NOC{% endblock %}</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"/>
+
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          "surface": "#0b1326",
+          "surface-container-low": "#131b2e",
+          "surface-container": "#171f33",
+          "surface-container-high": "#222a3d",
+          "surface-container-highest": "#2d3449",
+          "surface-bright": "#31394d",
+          "outline-variant": "#424754",
+          "outline": "#8c909f",
+          "on-surface": "#dae2fd",
+          "on-surface-variant": "#c2c6d6",
+          "primary": "#adc6ff",
+          "secondary": "#4edea3",
+          "tertiary": "#ffb95f",
+          "tertiary-container": "#ca8100",
+          "error": "#ffb4ab",
+          "error-container": "#93000a",
+          "on-error": "#690005",
+        },
+        borderRadius: { DEFAULT: "0.125rem", lg: "0.25rem", xl: "0.5rem", full: "0.75rem" },
+        spacing: { unit: "4px", md: "16px", sm: "8px", lg: "24px", xs: "4px", margin: "20px", gutter: "12px", xl: "32px" },
+        fontFamily: {
+          "data-mono-xs": ["JetBrains Mono"], "body-base": ["Inter"], "h1": ["Inter"],
+          "data-lg": ["JetBrains Mono"], "data-base": ["JetBrains Mono"], "h2": ["Inter"], "body-sm": ["Inter"]
+        },
+        fontSize: {
+          "data-mono-xs": ["11px", { lineHeight: "14px", letterSpacing: "0.02em", fontWeight: "400" }],
+          "body-base": ["14px", { lineHeight: "20px", fontWeight: "400" }],
+          "h1": ["24px", { lineHeight: "32px", letterSpacing: "-0.02em", fontWeight: "600" }],
+          "data-lg": ["16px", { lineHeight: "24px", fontWeight: "500" }],
+          "data-base": ["13px", { lineHeight: "18px", fontWeight: "500" }],
+          "h2": ["18px", { lineHeight: "24px", letterSpacing: "-0.01em", fontWeight: "600" }],
+          "body-sm": ["13px", { lineHeight: "18px", fontWeight: "400" }],
+        }
+      }
+    }
+  }
+</script>
+<style>
+  body { background-color: #0b1326; color: #dae2fd; font-family: 'Inter', sans-serif; }
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; vertical-align: middle; }
+  .data-mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* Form inputs (dark theme) */
+  input[type="text"], input[type="email"], input[type="password"],
+  input[type="number"], input[type="date"], input[type="search"],
+  input[type="url"], textarea, select {
+    background-color: #131b2e !important;
+    border: 1px solid #424754 !important;
+    color: #dae2fd !important;
+    border-radius: 0.125rem !important;
+    padding: 8px 10px !important;
+    font-size: 13px !important;
+    width: 100%;
+    font-family: 'Inter', sans-serif;
+  }
+  input:focus, textarea:focus, select:focus {
+    outline: none !important;
+    background-color: #171f33 !important;
+    border-color: #adc6ff !important;
+    box-shadow: 0 0 0 3px rgba(173, 198, 255, 0.15) !important;
+  }
+  input::placeholder, textarea::placeholder { color: #64748b; }
+  input[type="checkbox"] {
+    width: 16px !important;
+    height: 16px !important;
+    min-width: 16px;
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: #0b1326;
+    border: 1.5px solid #64748b;
+    border-radius: 2px;
+    cursor: pointer;
+    margin: 0;
+    padding: 0 !important;
+    position: relative;
+    vertical-align: middle;
+    flex-shrink: 0;
+    transition: border-color .12s, background-color .12s;
+  }
+  input[type="checkbox"]:hover { border-color: #adc6ff; background-color: #131b2e; }
+  input[type="checkbox"]:checked { background-color: #4edea3; border-color: #4edea3; }
+  input[type="checkbox"]:checked::after {
+    content: '';
+    position: absolute;
+    left: 4px; top: 0;
+    width: 5px; height: 10px;
+    border: solid #003824;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  input[type="checkbox"]:focus-visible { outline: 2px solid #adc6ff; outline-offset: 2px; }
+
+  label { color: #c2c6d6; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; margin-bottom: 4px; display: block; font-family: 'JetBrains Mono', monospace; }
+
+  /* Messages */
+  .noc-alert {
+    background-color: #131b2e; border: 1px solid #424754;
+    color: #dae2fd; padding: 10px 14px; margin-bottom: 8px;
+    border-radius: 2px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    font-size: 13px;
+  }
+  .noc-alert.success { border-left: 4px solid #4edea3; }
+  .noc-alert.error, .noc-alert.danger { border-left: 4px solid #ffb4ab; }
+  .noc-alert.warning { border-left: 4px solid #ffb95f; }
+  .noc-alert.info, .noc-alert.debug { border-left: 4px solid #adc6ff; }
+
+  /* Buttons */
+  .btn-noc-primary { background-color: #3b82f6; color: white; padding: 6px 14px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; border-radius: 2px; display: inline-flex; align-items: center; gap: 6px; transition: background .15s; border: none; cursor: pointer; text-decoration: none; }
+  .btn-noc-primary:hover { background-color: #2563eb; color: white; }
+  .btn-noc-secondary { background-color: #222a3d; border: 1px solid #424754; color: #dae2fd; padding: 6px 14px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; border-radius: 2px; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; cursor: pointer; text-decoration: none; }
+  .btn-noc-secondary:hover { background-color: #2d3449; color: #dae2fd; }
+  .btn-noc-danger { background: rgba(255, 180, 171, 0.10); border: 1px solid rgba(255, 180, 171, 0.30); color: #ffb4ab; padding: 6px 14px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; border-radius: 2px; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; cursor: pointer; text-decoration: none; }
+  .btn-noc-danger:hover { background: #ffb4ab; color: #690005; }
+  .btn-noc-success { background: rgba(78, 222, 163, 0.10); border: 1px solid rgba(78, 222, 163, 0.30); color: #4edea3; padding: 6px 14px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; border-radius: 2px; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; cursor: pointer; text-decoration: none; }
+  .btn-noc-success:hover { background: #4edea3; color: #003824; }
+  .btn-noc-icon { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 2px; color: #94a3b8; transition: all .15s; cursor: pointer; text-decoration: none; }
+  .btn-noc-icon:hover { background-color: rgba(30, 41, 59, 0.5); color: #dae2fd; }
+  .btn-noc-icon.danger:hover { background-color: rgba(239, 68, 68, 0.15); color: #ffb4ab; }
+
+  /* Status pills */
+  .pill-status { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 8px; border-radius: 2px; font-family: 'JetBrains Mono', monospace; display: inline-flex; align-items: center; gap: 4px; }
+  .pill-up      { background: rgba(78, 222, 163, 0.15);  color: #4edea3; border: 1px solid rgba(78, 222, 163, 0.30); }
+  .pill-down    { background: rgba(255, 180, 171, 0.15); color: #ffb4ab; border: 1px solid rgba(255, 180, 171, 0.30); }
+  .pill-warning { background: rgba(255, 185, 95, 0.15);  color: #ffb95f; border: 1px solid rgba(255, 185, 95, 0.30); }
+  .pill-unknown { background: rgba(140, 144, 159, 0.15); color: #8c909f; border: 1px solid rgba(140, 144, 159, 0.30); }
+
+  /* Status dots */
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot-up      { background: #4edea3; box-shadow: 0 0 0 3px rgba(78,222,163,.15); }
+  .dot-down    { background: #ffb4ab; box-shadow: 0 0 0 3px rgba(255,180,171,.15); animation: pulse-dot 1.6s infinite; }
+  .dot-warning { background: #ffb95f; box-shadow: 0 0 0 3px rgba(255,185,95,.15); }
+  .dot-unknown { background: #8c909f; box-shadow: 0 0 0 3px rgba(140,144,159,.15); }
+  @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+  /* Panels */
+  .panel { background-color: #131b2e; border: 1px solid #424754; overflow: hidden; }
+  .panel-header { padding: 12px 16px; background: rgba(15, 23, 42, 0.5); border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; }
+  .panel-header h2 { margin: 0; font-size: 18px; line-height: 24px; letter-spacing: -0.01em; font-weight: 600; color: #dae2fd; display: flex; align-items: center; gap: 8px; }
+  .panel-header h3 { margin: 0; font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; color: #dae2fd; font-family: 'JetBrains Mono', monospace; }
+  .panel-body { padding: 16px; }
+  .panel-body.flush { padding: 0; }
+
+  /* Tables */
+  .noc-table { border-collapse: collapse; width: 100%; }
+  .noc-table thead { background-color: #0b1326; border-bottom: 1px solid #1e293b; }
+  .noc-table thead th { padding: 8px 12px; font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; color: #64748b; text-align: left; font-weight: 400; letter-spacing: 0.02em; }
+  .noc-table tbody td { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid rgba(30, 41, 59, 0.5); color: #dae2fd; }
+  .noc-table tbody tr:hover { background-color: rgba(30, 41, 59, 0.3); }
+  .noc-table tbody tr.alt { background-color: rgba(30, 41, 59, 0.10); }
+  .noc-table .mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+
+  /* Empty state */
+  .empty-noc { text-align: center; padding: 48px 24px; color: #64748b; }
+  .empty-noc .material-symbols-outlined { font-size: 40px; color: #475569; display: block; margin-bottom: 12px; }
+
+  /* Sidebar navigation */
+  .nav-section { padding: 4px 0 8px; }
+  .nav-section + .nav-section { border-top: 1px solid rgba(30, 41, 59, 0.5); margin-top: 4px; }
+  .nav-heading {
+    color: #475569;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    padding: 8px 16px 4px;
+    margin: 0;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 16px;
+    color: #94a3b8;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    border-left: 3px solid transparent;
+    text-decoration: none;
+    transition: background-color .12s, color .12s, border-color .12s;
+    line-height: 1.2;
+  }
+  .nav-item:hover { background-color: rgba(30, 41, 59, 0.5); color: #e2e8f0; }
+  .nav-item.is-active {
+    background-color: #1e293b;
+    color: #60a5fa;
+    border-left-color: #3b82f6;
+    font-weight: 700;
+  }
+  .nav-item .material-symbols-outlined { color: inherit; opacity: 0.85; }
+  .nav-item.is-active .material-symbols-outlined { opacity: 1; }
+
+  .nav-scroll::-webkit-scrollbar { width: 4px; }
+  .nav-scroll::-webkit-scrollbar-track { background: transparent; }
+  .nav-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 2px; }
+  .nav-scroll::-webkit-scrollbar-thumb:hover { background: #475569; }
+</style>
+{% block extra_css %}{% endblock %}
+</head>
+<body class="bg-surface antialiased">
+
+<!-- Top nav -->
+<header class="flex justify-between items-center w-full px-3 h-10 bg-slate-950 fixed top-0 left-0 right-0 z-50 border-b border-slate-800">
+  <div class="flex items-center gap-4">
+    <span class="text-blue-500 font-bold tracking-tighter text-lg">NetMonitor</span>
+    {% if user.is_authenticated %}
+    <nav class="hidden md:flex gap-4 h-full items-center ml-6">
+      <a href="{% url 'dashboard' %}" class="text-xs font-medium uppercase tracking-wider {% if request.resolver_match.url_name == 'dashboard' %}text-blue-400 border-b-2 border-blue-500{% else %}text-slate-400 hover:bg-slate-900 hover:text-white{% endif %} h-10 flex items-center px-2 transition-colors">Monitor</a>
+      <a href="{% url 'device_list' %}" class="text-xs font-medium uppercase tracking-wider {% if 'devices' in request.path %}text-blue-400 border-b-2 border-blue-500{% else %}text-slate-400 hover:bg-slate-900 hover:text-white{% endif %} h-10 flex items-center px-2 transition-colors">Inventory</a>
+      <a href="{% url 'report_list' %}" class="text-xs font-medium uppercase tracking-wider {% if 'reports' in request.path %}text-blue-400 border-b-2 border-blue-500{% else %}text-slate-400 hover:bg-slate-900 hover:text-white{% endif %} h-10 flex items-center px-2 transition-colors">Reports</a>
+    </nav>
+    {% endif %}
+  </div>
+  {% if user.is_authenticated %}
+  <div class="flex items-center gap-2">
+    {% if system_health_pct is not None %}
+    <span class="text-[10px] uppercase font-mono text-slate-500 mr-2">Health: <span class="{% if system_health_pct >= 99 %}text-secondary{% elif system_health_pct >= 80 %}text-tertiary{% else %}text-error{% endif %}">{{ system_health_pct }}%</span></span>
+    {% endif %}
+    <a href="{% url 'alert_list' %}" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:bg-slate-900 hover:text-white transition-colors relative">
+      <span class="material-symbols-outlined text-[20px]">notifications_active</span>
+    </a>
+    <button onclick="location.reload()" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:bg-slate-900 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px]">refresh</span>
+    </button>
+    {% if user.is_staff %}
+    <a href="{% url 'admin:index' %}" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:bg-slate-900 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px]">dns</span>
+    </a>
+    {% endif %}
+    <div class="ml-2 pl-2 border-l border-slate-800 flex items-center gap-2">
+      <span class="font-mono text-[10px] text-slate-400 uppercase">{{ user.username }}</span>
+      <form action="{% url 'logout' %}" method="post" class="m-0">
+        {% csrf_token %}
+        <button type="submit" class="w-7 h-7 flex items-center justify-center text-slate-500 hover:text-white" title="Logout">
+          <span class="material-symbols-outlined text-[16px]">logout</span>
+        </button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</header>
+
+<div class="flex">
+  {% if user.is_authenticated %}
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-10 h-[calc(100vh-2.5rem)] w-48 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
+
+    <!-- Brand header -->
+    <div class="px-4 py-3 border-b border-slate-800/60 shrink-0">
+      <div class="flex items-center gap-2">
+        <div class="w-2 h-2 rounded-full bg-secondary animate-pulse"></div>
+        <span class="text-slate-100 font-black tracking-widest text-[11px] uppercase">NetMonitor</span>
+      </div>
+      <p class="font-mono text-[9px] text-slate-500 mt-1 uppercase">v1.0.0-LIVE · {{ user.role|default:"user"|upper }}</p>
+    </div>
+
+    <!-- Scrollable nav body -->
+    <div class="flex-1 overflow-y-auto py-2 nav-scroll">
+
+      <!-- OPERATIONS -->
+      <div class="nav-section">
+        <p class="nav-heading">Operations</p>
+        <a href="{% url 'dashboard' %}" class="nav-item {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">dashboard</span><span>Dashboard</span>
+        </a>
+        <a href="{% url 'device_list' %}" class="nav-item {% if request.path == '/devices/' or '/devices/' in request.path and '/topology' not in request.path and '/map' not in request.path and '/bulk-delete' not in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">account_tree</span><span>Devices</span>
+        </a>
+        <a href="{% url 'sensor_list' %}" class="nav-item {% if request.resolver_match.url_name == 'sensor_list' or request.resolver_match.url_name == 'sensor_create' or request.resolver_match.url_name == 'sensor_detail' or request.resolver_match.url_name == 'sensor_edit' %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">sensors</span><span>Sensors</span>
+        </a>
+        <a href="{% url 'alert_list' %}" class="nav-item {% if 'alerts' in request.path and 'settings' not in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">warning</span><span>Alarms</span>
+        </a>
+        <a href="{% url 'maintenance_list' %}" class="nav-item {% if '/maintenance' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">build</span><span>Maintenance</span>
+        </a>
+      </div>
+
+      <!-- VIEWS -->
+      <div class="nav-section">
+        <p class="nav-heading">Views</p>
+        <a href="{% url 'topology' %}" class="nav-item {% if '/topology' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">hub</span><span>Topology</span>
+        </a>
+        <a href="{% url 'geo_map' %}" class="nav-item {% if '/devices/map' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">public</span><span>Geo Map</span>
+        </a>
+        <a href="{% url 'wallboard' %}" target="_blank" class="nav-item" title="Opens kiosk wallboard in a new tab">
+          <span class="material-symbols-outlined text-[18px]">tv</span><span>Wallboard</span>
+          <span class="material-symbols-outlined text-[12px] ml-auto opacity-50">open_in_new</span>
+        </a>
+      </div>
+
+      <!-- ANALYTICS -->
+      <div class="nav-section">
+        <p class="nav-heading">Analytics</p>
+        <a href="{% url 'report_list' %}" class="nav-item {% if '/reports' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">analytics</span><span>Reports</span>
+        </a>
+        <a href="{% url 'report_schedule_list' %}" class="nav-item {% if '/report-schedules' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">schedule_send</span><span>Report Schedules</span>
+        </a>
+        {% if user.is_admin %}
+        <a href="{% url 'audit_log' %}" class="nav-item {% if '/audit' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">history_edu</span><span>Audit Log</span>
+        </a>
+        {% endif %}
+      </div>
+
+      <!-- CONFIGURATION -->
+      <div class="nav-section">
+        <p class="nav-heading">Configuration</p>
+        <a href="{% url 'sensor_type_list' %}" class="nav-item {% if 'sensors/types' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">category</span><span>Sensor Types</span>
+        </a>
+        {% if user.is_admin %}
+        <a href="{% url 'custom_check_list' %}" class="nav-item {% if '/custom-checks' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">code</span><span>Custom Checks</span>
+        </a>
+        {% endif %}
+        <a href="{% url 'automation' %}" class="nav-item {% if '/automation' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">radar</span><span>Automation</span>
+        </a>
+        <a href="{% url 'alert_settings' %}" class="nav-item {% if 'alerts/settings' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">notifications</span><span>Notifications</span>
+        </a>
+      </div>
+
+      <!-- SYSTEM -->
+      <div class="nav-section">
+        <p class="nav-heading">System</p>
+        <a href="{% url 'settings' %}" class="nav-item {% if request.path == '/settings/' or '/settings/ntp' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">settings</span><span>Settings</span>
+        </a>
+        {% if user.is_admin %}
+        <a href="{% url 'user_list' %}" class="nav-item {% if '/users' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">manage_accounts</span><span>Users</span>
+        </a>
+        {% endif %}
+        <a href="{% url 'api_token' %}" class="nav-item {% if '/api-token' in request.path %}is-active{% endif %}">
+          <span class="material-symbols-outlined text-[18px]">key</span><span>API Token</span>
+        </a>
+        {% if user.is_staff %}
+        <a href="{% url 'admin:index' %}" class="nav-item">
+          <span class="material-symbols-outlined text-[18px]">terminal</span><span>Django Admin</span>
+        </a>
+        {% endif %}
+      </div>
+
+    </div>
+
+    <!-- Footer mini status -->
+    <div class="shrink-0 px-3 py-2 border-t border-slate-800/60 text-[9px] data-mono text-slate-500 flex items-center justify-between">
+      <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>{{ user.username }}</span>
+      <form action="{% url 'logout' %}" method="post" class="m-0">
+        {% csrf_token %}
+        <button type="submit" class="text-slate-500 hover:text-on-surface" title="Logout"><span class="material-symbols-outlined text-[14px]">logout</span></button>
+      </form>
+    </div>
+  </aside>
+  {% endif %}
+
+  <!-- Main -->
+  <main class="{% if user.is_authenticated %}ml-48{% endif %} mt-10 p-gutter w-full min-h-[calc(100vh-2.5rem-1.5rem)] {% if user.is_authenticated %}pb-8{% endif %} overflow-x-hidden">
+    {% if messages %}
+    <div class="mb-md">
+      {% for message in messages %}
+      <div class="noc-alert {{ message.tags }}">
+        <span>{{ message }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+{% if user.is_authenticated %}
+<!-- Footer status bar -->
+<footer class="h-6 bg-slate-950 border-t border-slate-800 fixed bottom-0 left-0 right-0 flex items-center px-4 justify-between z-50 text-[10px] data-mono">
+  <div class="flex items-center gap-3 ml-48">
+    <div class="flex items-center gap-1">
+      <span class="w-1.5 h-1.5 rounded-full bg-secondary" id="ws-indicator" title="Live stream status"></span>
+      <span class="text-slate-500 uppercase" id="ws-status-label">CONNECTING…</span>
+    </div>
+    <div class="h-3 w-[1px] bg-slate-800"></div>
+    <span class="text-slate-500 uppercase">NTP: <span class="text-blue-400" id="footer-ntp-host">{{ ntp_host|default:"pool.ntp.org" }}</span></span>
+    <div class="h-3 w-[1px] bg-slate-800"></div>
+    <span class="text-slate-500 uppercase">Drift: <span class="text-on-surface" id="footer-ntp-drift">—</span></span>
+    <div class="h-3 w-[1px] bg-slate-800"></div>
+    <span class="text-slate-500 uppercase">Last event: <span class="text-on-surface" id="footer-last-event">—</span></span>
+  </div>
+  <div class="flex items-center gap-3">
+    <span class="text-slate-500 uppercase">TZ: <span class="text-on-surface" id="footer-tz-label">{{ system_setting.timezone|default:"UTC" }}</span></span>
+    <div class="h-3 w-[1px] bg-slate-800"></div>
+    <span class="text-on-surface" id="footer-clock">—</span>
+  </div>
+</footer>
+<script>
+  (function () {
+    const clockEl   = document.getElementById('footer-clock');
+    const driftEl   = document.getElementById('footer-ntp-drift');
+    const hostEl    = document.getElementById('footer-ntp-host');
+    const wsDot     = document.getElementById('ws-indicator');
+    const wsLabel   = document.getElementById('ws-status-label');
+    const tzLabel   = document.getElementById('footer-tz-label');
+    const lastEv    = document.getElementById('footer-last-event');
+
+    // Server-configured timezone — used to render the clock in sync with all
+    // server-rendered timestamps regardless of the browser's local zone.
+    let activeTz = '{{ system_setting.timezone|default:"UTC" }}';
+    window.NETMONITOR_TZ = activeTz;
+
+    const _clockFmt = () => new Intl.DateTimeFormat('sv-SE', {
+      timeZone: window.NETMONITOR_TZ,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false,
+    });
+    let clockFmt = _clockFmt();
+
+    function tickClock() {
+      try { clockEl.textContent = clockFmt.format(new Date()).replace(',', ''); }
+      catch(e) { clockEl.textContent = new Date().toISOString().replace('T',' ').slice(0,19); }
+    }
+    setInterval(tickClock, 1000); tickClock();
+
+    // NTP drift polling
+    function probeNtp() {
+      fetch('{% url "ntp_probe_api" %}', {credentials: 'same-origin'})
+        .then(r => r.ok ? r.json() : null)
+        .then(d => {
+          if (!d) return;
+          if (d.host) hostEl.textContent = d.host;
+          if (d.tz && d.tz !== window.NETMONITOR_TZ) {
+            window.NETMONITOR_TZ = d.tz;
+            clockFmt = _clockFmt();
+            tzLabel.textContent = d.tz;
+          }
+          if (d.offset_ms !== null && d.offset_ms !== undefined) {
+            const ms = Math.round(d.offset_ms);
+            driftEl.textContent = (ms >= 0 ? '+' : '') + ms + ' ms';
+            driftEl.style.color = Math.abs(ms) < 100 ? '#4edea3' : Math.abs(ms) < 1000 ? '#ffb95f' : '#ffb4ab';
+          } else {
+            driftEl.textContent = 'unreachable';
+            driftEl.style.color = '#ffb4ab';
+          }
+        }).catch(()=>{});
+    }
+    probeNtp(); setInterval(probeNtp, 60000);
+
+    // Live WebSocket — pushes sensor events as they arrive
+    let ws = null;
+    let reconnectMs = 1000;
+    function setWsStatus(state) {
+      if (state === 'live') { wsDot.style.background = '#4edea3'; wsLabel.textContent = 'LIVE STREAM'; }
+      else if (state === 'connecting') { wsDot.style.background = '#ffb95f'; wsLabel.textContent = 'CONNECTING…'; }
+      else { wsDot.style.background = '#ffb4ab'; wsLabel.textContent = 'OFFLINE'; }
+    }
+    function connectWs() {
+      setWsStatus('connecting');
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}/ws/sensors/`);
+      ws.onopen = () => { setWsStatus('live'); reconnectMs = 1000; };
+      ws.onclose = () => {
+        setWsStatus('offline');
+        setTimeout(connectWs, reconnectMs);
+        reconnectMs = Math.min(reconnectMs * 2, 30000);
+      };
+      ws.onerror = () => { try { ws.close(); } catch(e){} };
+      ws.onmessage = (e) => {
+        let msg; try { msg = JSON.parse(e.data); } catch(_) { return; }
+        if (msg.type === 'hello') {
+          if (msg.tz) {
+            window.NETMONITOR_TZ = msg.tz;
+            clockFmt = _clockFmt();
+            tzLabel.textContent = msg.tz;
+          }
+          return;
+        }
+        if (msg.type === 'sensor') {
+          const d = new Date();
+          try { lastEv.textContent = clockFmt.format(d).replace(',', '').slice(11); }
+          catch(_) { lastEv.textContent = d.toLocaleTimeString(); }
+          document.dispatchEvent(new CustomEvent('netmonitor:sensor', {detail: msg}));
+        } else if (msg.type === 'aggregate') {
+          document.dispatchEvent(new CustomEvent('netmonitor:aggregate', {detail: msg}));
+        }
+      };
+    }
+    connectWs();
+  })();
+</script>
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

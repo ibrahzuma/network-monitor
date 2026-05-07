@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Wallboard · NetMonitor NOC</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#0b1326; color:#dae2fd; font-family:'Inter',sans-serif; overflow:hidden; }
+  .data-mono { font-family:'JetBrains Mono', monospace; }
+  .material-symbols-outlined { font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; vertical-align: middle; }
+  .grid { display:grid; gap:16px; height:100vh; padding:16px;
+          grid-template-columns: 1fr 2fr 1fr; grid-template-rows: 80px 1fr 1fr; }
+  .panel { background:#131b2e; border:1px solid #424754; padding:16px; overflow:hidden; }
+  .tile-counter { display:flex; flex-direction:column; justify-content:space-between; }
+  .tile-counter .v { font-size:64px; font-weight:800; line-height:1; letter-spacing:-0.02em; }
+  .tile-counter .lbl { font-size:11px; text-transform:uppercase; letter-spacing:0.1em; color:#8c909f; font-weight:700; }
+  .tile-counter.up .v { color:#4edea3; } .tile-counter.up { border-left:6px solid #4edea3; }
+  .tile-counter.down .v { color:#ffb4ab; } .tile-counter.down { border-left:6px solid #ffb4ab; }
+  .tile-counter.warning .v { color:#ffb95f; } .tile-counter.warning { border-left:6px solid #ffb95f; }
+  .tile-counter.unknown .v { color:#8c909f; } .tile-counter.unknown { border-left:6px solid #8c909f; }
+  .panel-title { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:12px; color:#dae2fd; }
+  .panel-title .ico { color:#adc6ff; }
+  .honey { display:grid; grid-template-columns:repeat(auto-fill,42px); grid-auto-rows:36px; gap:6px; }
+  .cell { width:42px; height:48px; clip-path:polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%); }
+  .cell.up { background:#4edea3; }
+  .cell.down { background:#ffb4ab; animation:pulse 1.6s infinite; box-shadow:0 0 12px rgba(255,180,171,.6);}
+  .cell.warning { background:#ffb95f; box-shadow:0 0 8px rgba(255,185,95,.4);}
+  .cell.unknown { background:#424754; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .clock { font-family:'JetBrains Mono',monospace; font-size:46px; font-weight:700; line-height:1; }
+  .alarm { padding:14px; border-left:4px solid #ffb4ab; background:rgba(255,180,171,.08); margin-bottom:8px; }
+  .alarm .name { font-weight:700; color:#ffb4ab; font-family:'JetBrains Mono',monospace; }
+  .alarm .msg { color:#c2c6d6; font-size:13px; margin-top:4px; }
+  .alarm .ago { float:right; color:#8c909f; font-family:'JetBrains Mono',monospace; font-size:11px; }
+  .live { display:inline-flex; align-items:center; gap:8px; padding:4px 10px; background:rgba(78,222,163,.15); color:#4edea3; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; }
+  .live::before { content:''; width:8px; height:8px; border-radius:50%; background:#4edea3; animation:pulse 1.4s infinite; }
+  .panel.connections { color:#4edea3; }
+  .grid-area-header { grid-column: 1 / -1; }
+  .grid-area-honey { grid-column: 1 / 3; grid-row: 2 / 4; }
+  .grid-area-counts { grid-column: 1 / 4; grid-row: 1 / 2; display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+  .grid-area-alarms { grid-column: 3 / 4; grid-row: 2 / 4; }
+  .footer-strip { position:fixed; bottom:0; left:0; right:0; height:32px; background:#060e20; border-top:1px solid #1e293b; display:flex; align-items:center; justify-content:space-between; padding:0 16px; font-size:11px; font-family:'JetBrains Mono',monospace; color:#64748b; text-transform:uppercase; letter-spacing:.08em; z-index:50; }
+  body { padding-bottom:32px; }
+</style>
+</head>
+<body>
+
+<div class="grid">
+
+  <!-- Top counter row -->
+  <div class="grid-area-counts">
+    <div class="panel tile-counter up" id="tile-up">
+      <div class="lbl"><span class="material-symbols-outlined" style="font-size:18px;">check_circle</span> Up Devices</div>
+      <div class="v" id="counter-up">{{ devices_up }}</div>
+    </div>
+    <div class="panel tile-counter down" id="tile-down">
+      <div class="lbl"><span class="material-symbols-outlined" style="font-size:18px;">error</span> Down Devices</div>
+      <div class="v" id="counter-down">{{ devices_down }}</div>
+    </div>
+    <div class="panel tile-counter warning" id="tile-warn">
+      <div class="lbl"><span class="material-symbols-outlined" style="font-size:18px;">warning</span> Warning Devices</div>
+      <div class="v" id="counter-warning">{{ devices_warning }}</div>
+    </div>
+    <div class="panel tile-counter unknown" id="tile-unknown">
+      <div class="lbl"><span class="material-symbols-outlined" style="font-size:18px;">help</span> Paused/Unknown</div>
+      <div class="v" id="counter-unknown">{{ devices_unknown }}</div>
+    </div>
+  </div>
+
+  <!-- Honeycomb -->
+  <div class="panel grid-area-honey">
+    <div class="panel-title">
+      <span class="material-symbols-outlined ico">dns</span>
+      Device Status · {{ total_devices }} devices
+      <span style="margin-left:auto;" class="live">Live</span>
+    </div>
+    <div class="honey" id="wb-honey">
+      {% for d in device_statuses %}
+        <div class="cell {{ d.status }}" data-device-id="{{ d.pk }}" title="{{ d.name }} · {{ d.status|upper }}"></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Active alarms -->
+  <div class="panel grid-area-alarms">
+    <div class="panel-title">
+      <span class="material-symbols-outlined ico" style="color:#ffb4ab;">priority_high</span>
+      Active Alarms · <span id="wb-alarm-count">{{ active_alerts_count }}</span>
+    </div>
+    <div id="wb-alarms" style="overflow-y:auto; height:calc(100% - 36px);">
+      {% for a in active_alerts %}
+      <div class="alarm">
+        <div><span class="name">{{ a.sensor.device.name|upper }}</span><span class="ago">{{ a.timestamp|timesince }}</span></div>
+        <div class="msg">{{ a.message|truncatewords:18 }}</div>
+      </div>
+      {% empty %}
+      <div style="text-align:center; padding:48px 0; color:#4edea3;">
+        <span class="material-symbols-outlined" style="font-size:48px; display:block; margin-bottom:8px;">verified</span>
+        ALL CLEAR
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+<!-- Footer status strip -->
+<div class="footer-strip">
+  <div>
+    <span style="color:#4edea3;">●</span> ENGINE ONLINE · NTP <span style="color:#adc6ff;" id="wb-ntp">{{ ntp_host|default:"pool.ntp.org" }}</span>
+    · TZ <span style="color:#dae2fd;" id="wb-tz">{{ system_setting.timezone|default:"UTC" }}</span>
+  </div>
+  <div>
+    <span class="clock" id="wb-clock" style="font-size:14px;">—</span>
+  </div>
+</div>
+
+<script>
+  // TZ-aware clock (mirrors base.html footer logic)
+  let TZ = '{{ system_setting.timezone|default:"UTC" }}';
+  let fmt = new Intl.DateTimeFormat('sv-SE', {timeZone: TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+  function tick() { try { document.getElementById('wb-clock').textContent = fmt.format(new Date()).replace(',', ''); } catch(_){} }
+  setInterval(tick, 1000); tick();
+
+  // Live updates via WebSocket
+  function colorOf(s) { return {up:'#4edea3', down:'#ffb4ab', warning:'#ffb95f', unknown:'#424754'}[s] || '#424754'; }
+  const cellMap = new Map();
+  document.querySelectorAll('.cell[data-device-id]').forEach(el => cellMap.set(parseInt(el.dataset.deviceId), el));
+
+  function repaintCell(el, status) {
+    el.className = `cell ${status}`;
+    el.style.transition = 'transform .2s';
+    el.style.transform = 'scale(1.3)'; setTimeout(() => el.style.transform = '', 200);
+  }
+
+  function connectWs() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${proto}//${location.host}/ws/sensors/`);
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type === 'hello' && m.tz) {
+        TZ = m.tz; fmt = new Intl.DateTimeFormat('sv-SE', {timeZone: TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+        document.getElementById('wb-tz').textContent = TZ;
+      } else if (m.type === 'aggregate') {
+        document.getElementById('counter-up').textContent = m.devices_up ?? '?';
+        document.getElementById('counter-down').textContent = m.devices_down ?? '?';
+        document.getElementById('counter-warning').textContent = m.devices_warning ?? '?';
+        document.getElementById('counter-unknown').textContent = m.devices_unknown ?? '?';
+        (m.devices || []).forEach(it => {
+          const el = cellMap.get(it.id);
+          if (el && !el.classList.contains(it.status)) repaintCell(el, it.status);
+        });
+      }
+    };
+    ws.onclose = () => setTimeout(connectWs, 2000);
+  }
+  connectWs();
+</script>
+
+</body>
+</html>

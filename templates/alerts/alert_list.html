@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% block title %}Alarms · NetMonitor NOC{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-end mb-md pb-sm border-b border-slate-800">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
+      <span class="material-symbols-outlined text-error">priority_high</span>
+      Alarms
+    </h1>
+    <p class="text-body-sm text-slate-500 mt-1">{{ active_alerts|length }} active · {{ resolved_alerts|length }} recently resolved</p>
+  </div>
+  <div class="flex gap-2">
+    <a href="{% url 'alert_settings' %}" class="btn-noc-secondary"><span class="material-symbols-outlined text-[16px]">settings</span>Notifications</a>
+  </div>
+</div>
+
+<!-- Active -->
+<div class="panel mb-md">
+  <div class="panel-header" style="background: rgba(255, 180, 171, 0.05);">
+    <h2><span class="material-symbols-outlined text-error">error</span>Active Alarms<span class="text-[11px] data-mono text-slate-500 ml-2">{{ active_alerts|length }}</span></h2>
+    {% if active_alerts %}<span class="pill-status pill-down">UNRESOLVED</span>{% else %}<span class="pill-status pill-up">CLEAR</span>{% endif %}
+  </div>
+  <table class="noc-table">
+    <thead>
+      <tr>
+        <th>Sensor</th>
+        <th>Device</th>
+        <th>Message</th>
+        <th>Triggered</th>
+        <th style="width: 120px;">Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for alert in active_alerts %}
+      <tr {% cycle '' 'class="alt"' %}>
+        <td class="font-bold text-error mono">{{ alert.sensor.name }}</td>
+        <td class="text-slate-400">{{ alert.sensor.device.name }}</td>
+        <td class="text-slate-300">{{ alert.message|truncatewords:20 }}</td>
+        <td class="text-slate-500 mono">{{ alert.timestamp|timesince }} ago</td>
+        <td>
+          {% if user.can_write %}
+          <form method="post" action="{% url 'alert_resolve' alert.pk %}" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn-noc-success"><span class="material-symbols-outlined text-[16px]">check</span>Resolve</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" style="padding: 48px;">
+        <div class="empty-noc" style="padding: 0;">
+          <span class="material-symbols-outlined" style="color: #4edea3;">verified</span>
+          <p class="text-slate-400">All systems operational. No active alarms.</p>
+        </div>
+      </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Resolved -->
+<div class="panel">
+  <div class="panel-header" style="background: rgba(78, 222, 163, 0.05);">
+    <h2><span class="material-symbols-outlined text-secondary">check_circle</span>Recently Resolved<span class="text-[11px] data-mono text-slate-500 ml-2">{{ resolved_alerts|length }}</span></h2>
+  </div>
+  <table class="noc-table">
+    <thead>
+      <tr>
+        <th>Sensor</th>
+        <th>Device</th>
+        <th>Message</th>
+        <th>Triggered</th>
+        <th>Resolved</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for alert in resolved_alerts %}
+      <tr {% cycle '' 'class="alt"' %} class="opacity-70">
+        <td class="mono">{{ alert.sensor.name }}</td>
+        <td class="text-slate-400">{{ alert.sensor.device.name }}</td>
+        <td class="text-slate-400">{{ alert.message|truncatewords:15 }}</td>
+        <td class="text-slate-500 mono">{{ alert.timestamp|date:"M d, H:i" }}</td>
+        <td class="text-slate-500 mono">{% if alert.resolved_at %}{{ alert.resolved_at|date:"M d, H:i" }}{% else %}—{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="text-center text-slate-500" style="padding: 32px;">No resolved alarms yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

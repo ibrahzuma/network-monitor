@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}Scheduled Reports · NetMonitor NOC{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-end mb-md pb-sm border-b border-slate-800">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
+      <span class="material-symbols-outlined text-blue-400">schedule_send</span>
+      Scheduled Reports
+    </h1>
+    <p class="text-body-sm text-slate-500 mt-1">{{ schedules|length }} schedule{{ schedules|length|pluralize }} · email digests dispatched on cadence by the qcluster.</p>
+  </div>
+</div>
+
+<div class="grid grid-cols-12 gap-gutter">
+  <div class="col-span-12 lg:col-span-5">
+    <div class="panel">
+      <div class="panel-header"><h3>New schedule</h3></div>
+      <div class="panel-body">
+        <form method="post" class="space-y-4">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="create"/>
+          <div><label>Name</label><input type="text" name="name" placeholder="e.g. NOC Weekly Digest" required/></div>
+          <div><label>Recipients (comma-separated)</label><input type="text" name="recipients" placeholder="oncall@example.com, ops@example.com" required/></div>
+          <div><label>Frequency</label>
+            <select name="frequency">
+              <option value="daily">Daily</option>
+              <option value="weekly" selected>Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </div>
+          <div><label>Format</label>
+            <select name="fmt">
+              <option value="csv" selected>CSV attachment</option>
+              <option value="html">HTML inline</option>
+            </select>
+          </div>
+          <div class="flex justify-end pt-2"><button type="submit" class="btn-noc-primary"><span class="material-symbols-outlined text-[16px]">add</span>Create</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-span-12 lg:col-span-7">
+    <div class="panel">
+      <div class="panel-header"><h3>Existing</h3></div>
+      <table class="noc-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Recipients</th>
+            <th>Cadence</th>
+            <th>Last Run</th>
+            <th>Next</th>
+            <th style="width: 60px;">On?</th>
+            <th style="width: 140px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in schedules %}
+          <tr {% cycle '' 'class="alt"' %}>
+            <td class="font-bold">{{ s.name }}</td>
+            <td class="text-slate-400 mono text-[11px]">{{ s.recipients|truncatechars:40 }}</td>
+            <td class="mono">{{ s.get_frequency_display }}<br><span class="text-[10px] text-slate-500">{{ s.get_fmt_display }}</span></td>
+            <td class="text-slate-500 mono text-[11px]">{% if s.last_run %}{{ s.last_run|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+            <td class="text-slate-500 mono text-[11px]">{% if s.next_run %}{{ s.next_run|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+            <td>
+              <form method="post" class="m-0">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="toggle"/><input type="hidden" name="pk" value="{{ s.pk }}"/>
+                <button type="submit" class="material-symbols-outlined {% if s.enabled %}text-secondary{% else %}text-outline{% endif %}" title="Toggle">{% if s.enabled %}toggle_on{% else %}toggle_off{% endif %}</button>
+              </form>
+            </td>
+            <td>
+              <div class="flex gap-1">
+                <form method="post" class="m-0">{% csrf_token %}<input type="hidden" name="action" value="run_now"/><input type="hidden" name="pk" value="{{ s.pk }}"/><button type="submit" class="btn-noc-icon" title="Send now"><span class="material-symbols-outlined text-[18px]">send</span></button></form>
+                <form method="post" class="m-0">{% csrf_token %}<input type="hidden" name="action" value="delete"/><input type="hidden" name="pk" value="{{ s.pk }}"/><button type="submit" class="btn-noc-icon danger" title="Delete" onclick="return confirm('Delete this schedule?')"><span class="material-symbols-outlined text-[18px]">delete</span></button></form>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="7" class="text-center text-slate-500" style="padding:32px;">No schedules yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

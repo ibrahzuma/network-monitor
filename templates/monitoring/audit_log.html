@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% block title %}Audit Log · NetMonitor NOC{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-end mb-md pb-sm border-b border-slate-800">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
+      <span class="material-symbols-outlined text-blue-400">history_edu</span>
+      Audit Log
+    </h1>
+    <p class="text-body-sm text-slate-500 mt-1">{{ paginator.count }} event{{ paginator.count|pluralize }} recorded</p>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="panel mb-md">
+  <div class="panel-body" style="padding: 12px 16px;">
+    <form method="get" class="flex flex-wrap gap-2 items-end">
+      <div style="width: 180px;">
+        <label>Action</label>
+        <select name="action">
+          <option value="">All actions</option>
+          <option value="create" {% if request.GET.action == 'create' %}selected{% endif %}>Create</option>
+          <option value="update" {% if request.GET.action == 'update' %}selected{% endif %}>Update</option>
+          <option value="delete" {% if request.GET.action == 'delete' %}selected{% endif %}>Delete</option>
+        </select>
+      </div>
+      <div style="width: 220px;">
+        <label>Object type</label>
+        <select name="type">
+          <option value="">All types</option>
+          {% for t in 'Sensor,SensorType,Device,DeviceGroup,MaintenanceWindow,AutoRestartRule,NotificationSetting'|cut:''|slice:'0' %}{% endfor %}
+          <option value="Sensor" {% if request.GET.type == 'Sensor' %}selected{% endif %}>Sensor</option>
+          <option value="SensorType" {% if request.GET.type == 'SensorType' %}selected{% endif %}>SensorType</option>
+          <option value="Device" {% if request.GET.type == 'Device' %}selected{% endif %}>Device</option>
+          <option value="DeviceGroup" {% if request.GET.type == 'DeviceGroup' %}selected{% endif %}>DeviceGroup</option>
+          <option value="MaintenanceWindow" {% if request.GET.type == 'MaintenanceWindow' %}selected{% endif %}>MaintenanceWindow</option>
+          <option value="AutoRestartRule" {% if request.GET.type == 'AutoRestartRule' %}selected{% endif %}>AutoRestartRule</option>
+          <option value="NotificationSetting" {% if request.GET.type == 'NotificationSetting' %}selected{% endif %}>NotificationSetting</option>
+        </select>
+      </div>
+      <button type="submit" class="btn-noc-secondary"><span class="material-symbols-outlined text-[16px]">filter_alt</span>Apply</button>
+      {% if request.GET.action or request.GET.type %}
+        <a href="{% url 'audit_log' %}" class="btn-noc-icon"><span class="material-symbols-outlined text-[18px]">clear</span></a>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <table class="noc-table">
+    <thead>
+      <tr>
+        <th>When</th>
+        <th>Who</th>
+        <th>Action</th>
+        <th>Object Type</th>
+        <th>Object</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ev in events %}
+      <tr {% cycle '' 'class="alt"' %}>
+        <td class="text-slate-500 mono">{{ ev.timestamp|date:"Y-m-d H:i:s" }}</td>
+        <td class="mono">{% if ev.user %}<span class="text-on-surface">{{ ev.user.username }}</span>{% else %}<span class="text-slate-600">system</span>{% endif %}</td>
+        <td class="mono">
+          {% if ev.action == 'create' %}<span class="pill-status pill-up">CREATE</span>
+          {% elif ev.action == 'update' %}<span class="pill-status pill-warning">UPDATE</span>
+          {% elif ev.action == 'delete' %}<span class="pill-status pill-down">DELETE</span>
+          {% endif %}
+        </td>
+        <td class="text-blue-400 mono">{{ ev.object_type }}</td>
+        <td class="text-on-surface">{{ ev.object_repr }}<span class="text-slate-600 text-[10px] data-mono ml-2">#{{ ev.object_pk }}</span></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="text-center text-slate-500" style="padding: 32px;">No events match your filter.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if is_paginated %}
+<div class="flex justify-between items-center mt-md text-body-sm">
+  <span class="text-slate-500">Page {{ page_obj.number }} of {{ paginator.num_pages }}</span>
+  <div class="flex gap-2">
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.action %}&action={{ request.GET.action }}{% endif %}{% if request.GET.type %}&type={{ request.GET.type }}{% endif %}" class="btn-noc-secondary">‹ Prev</a>
+    {% endif %}
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}{% if request.GET.action %}&action={{ request.GET.action }}{% endif %}{% if request.GET.type %}&type={{ request.GET.type }}{% endif %}" class="btn-noc-secondary">Next ›</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

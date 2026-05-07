@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% block title %}Geo Map · NetMonitor NOC{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<style>
+  #geo-map {
+    width: 100%;
+    height: calc(100vh - 9rem);
+    background: #060e20;
+    border: 1px solid #424754;
+    filter: hue-rotate(180deg) invert(.92);
+  }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #131b2e !important; color: #dae2fd !important; }
+  .geo-marker {
+    width: 18px; height: 18px; border-radius: 50%; border: 2px solid white;
+    box-shadow: 0 0 12px rgba(0,0,0,0.6);
+    cursor: pointer; transition: transform .12s;
+  }
+  .geo-marker:hover { transform: scale(1.4); }
+  .geo-marker.up      { background:#4edea3; }
+  .geo-marker.down    { background:#ffb4ab; animation: pulse 1.6s infinite; }
+  .geo-marker.warning { background:#ffb95f; }
+  .geo-marker.unknown { background:#8c909f; }
+  @keyframes pulse { 0%,100%{opacity:1; box-shadow:0 0 8px rgba(255,180,171,.8)} 50%{opacity:.5; box-shadow:0 0 18px rgba(255,180,171,1)} }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-end mb-md pb-sm border-b border-slate-800">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
+      <span class="material-symbols-outlined text-blue-400">public</span>
+      Geo Map
+    </h1>
+    <p class="text-body-sm text-slate-500 mt-1">{{ totals.placed }} device{{ totals.placed|pluralize }} placed · {{ totals.unplaced }} without coordinates</p>
+  </div>
+  <div class="flex gap-2 items-center">
+    <span class="pill-status pill-up">{{ totals.up }} UP</span>
+    <span class="pill-status pill-warning">{{ totals.warning }} WARN</span>
+    <span class="pill-status pill-down">{{ totals.down }} DOWN</span>
+  </div>
+</div>
+
+<div id="geo-map"></div>
+
+{{ markers|json_script:"markers-data" }}
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  const markersData = JSON.parse(document.getElementById('markers-data').textContent);
+
+  // Escape user-controlled strings before interpolating into popup HTML.
+  function esc(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  const map = L.map('geo-map', { zoomControl: true, worldCopyJump: true }).setView([20, 0], 2);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '© OpenStreetMap contributors',
+  }).addTo(map);
+
+  const markerById = new Map();
+
+  function buildMarker(d) {
+    const div = document.createElement('div');
+    div.className = `geo-marker ${d.status}`;
+    const icon = L.divIcon({ html: div.outerHTML, iconSize: [18, 18], className: 'geo-icon-wrap' });
+    const m = L.marker([d.lat, d.lng], { icon }).addTo(map);
+    m.bindPopup(`
+      <div style="font-family:Inter;color:#dae2fd;min-width:180px">
+        <div style="font-weight:700;font-size:13px;color:#adc6ff">${esc(d.name)}</div>
+        <div style="font-family:JetBrains Mono;font-size:11px;color:#8c909f;margin-top:2px">${esc(d.address)}</div>
+        <div style="margin-top:6px;font-size:11px"><b>Group:</b> ${esc(d.group)}</div>
+        <div style="font-size:11px"><b>Status:</b> <span style="color:${d.status==='up'?'#4edea3':d.status==='down'?'#ffb4ab':d.status==='warning'?'#ffb95f':'#8c909f'};font-weight:700">${esc(d.status).toUpperCase()}</span></div>
+        <a href="${esc(d.detail_url)}" style="display:inline-block;margin-top:8px;padding:4px 10px;background:#3b82f6;color:white;text-decoration:none;font-size:11px;text-transform:uppercase;letter-spacing:0.05em">Open device →</a>
+      </div>`);
+    return m;
+  }
+
+  markersData.forEach(d => { markerById.set(d.id, { marker: buildMarker(d), data: d }); });
+
+  // Fit bounds to show all markers (if any)
+  if (markersData.length > 0) {
+    const bounds = L.latLngBounds(markersData.map(d => [d.lat, d.lng]));
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 6 });
+  }
+
+  // Live updates: when a device's status changes, repaint its marker
+  document.addEventListener('netmonitor:aggregate', (e) => {
+    (e.detail.devices || []).forEach(it => {
+      const entry = markerById.get(it.id);
+      if (!entry) return;
+      if (entry.data.status !== it.status) {
+        entry.data.status = it.status;
+        // Replace icon
+        const div = document.createElement('div');
+        div.className = `geo-marker ${it.status}`;
+        entry.marker.setIcon(L.divIcon({ html: div.outerHTML, iconSize: [18, 18], className: 'geo-icon-wrap' }));
+      }
+    });
+  });
+</script>
+{% endblock %}

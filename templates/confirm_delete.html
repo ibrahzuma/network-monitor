@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Confirm Delete · NetMonitor NOC{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto">
+  <div class="panel" style="border-color: rgba(255, 180, 171, 0.5);">
+    <div class="panel-header" style="background: rgba(255, 180, 171, 0.10); border-bottom-color: rgba(255, 180, 171, 0.30);">
+      <h2><span class="material-symbols-outlined text-error">warning</span>Confirm Deletion</h2>
+    </div>
+    <div class="panel-body text-center" style="padding: 32px;">
+      <span class="material-symbols-outlined text-error" style="font-size: 56px;">delete_forever</span>
+      <h3 class="text-on-surface text-lg mt-3 mb-2">Delete <span class="data-mono text-error">{{ object }}</span>?</h3>
+      <p class="text-slate-500 text-sm mb-6">This action cannot be undone. All related records will be removed.</p>
+      <form method="post" class="flex justify-center gap-2">
+        {% csrf_token %}
+        <a href="javascript:history.back()" class="btn-noc-secondary">Cancel</a>
+        <button type="submit" class="btn-noc-danger"><span class="material-symbols-outlined text-[16px]">delete</span>Confirm Delete</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

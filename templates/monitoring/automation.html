@@ -1,0 +1,257 @@
+{% extends 'base.html' %}
+{% block title %}Automation & Discovery · NetMonitor NOC{% endblock %}
+
+{% block extra_css %}
+<style>
+  @keyframes spin-slow { from {transform: rotate(0)} to {transform: rotate(360deg)} }
+  .animate-spin-slow { animation: spin-slow 6s linear infinite; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Page header -->
+<div class="flex justify-between items-end mb-lg pb-sm border-b border-slate-800">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
+      <span class="material-symbols-outlined text-blue-400">radar</span>
+      Automation &amp; Discovery Center
+    </h1>
+    <p class="text-body-sm text-slate-500 mt-1">Manage network discovery workflows and automated self-healing services.</p>
+  </div>
+  <div class="flex gap-sm">
+    <a href="{% url 'export_report_csv' %}" class="btn-noc-secondary"><span class="material-symbols-outlined text-[16px]">download</span>Export Configuration</a>
+    <form method="post" action="" class="m-0">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="scan"/>
+      <input type="hidden" name="ip_range" value="127.0.0.1
+127.0.0.0/30"/>
+      <input type="hidden" name="method" value="icmp"/>
+      <button type="submit" class="btn-noc-primary"><span class="material-symbols-outlined text-[16px]">play_arrow</span>Run All Discoveries</button>
+    </form>
+  </div>
+</div>
+
+<div class="grid grid-cols-12 gap-gutter">
+
+  <!-- Left column -->
+  <div class="col-span-12 lg:col-span-8 space-y-gutter">
+
+    <!-- New Scan Configuration -->
+    <section class="bg-surface-container border border-outline-variant rounded-xl overflow-hidden">
+      <div class="p-md border-b border-outline-variant flex items-center justify-between">
+        <div class="flex items-center gap-sm">
+          <span class="material-symbols-outlined text-primary">radar</span>
+          <h2 class="font-h2 uppercase text-[12px] tracking-widest text-on-surface">New Scan Configuration</h2>
+        </div>
+        <div class="flex gap-xs">
+          <span class="w-2 h-2 rounded-full bg-primary"></span>
+          <span class="w-2 h-2 rounded-full bg-surface-container-highest"></span>
+          <span class="w-2 h-2 rounded-full bg-surface-container-highest"></span>
+        </div>
+      </div>
+      <form method="post" class="p-xl grid grid-cols-1 md:grid-cols-2 gap-xl">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="scan"/>
+
+        <!-- Step 1: Targets -->
+        <div class="space-y-md">
+          <label class="block text-body-sm text-on-surface-variant uppercase tracking-wider">IP Range Selection</label>
+          <textarea name="ip_range" rows="4"
+                    class="w-full bg-surface-container-lowest border border-outline-variant rounded p-md data-mono text-[12px] text-primary focus:border-primary outline-none resize-none"
+                    placeholder="192.168.1.1-192.168.1.10&#10;10.0.0.0/29&#10;127.0.0.1"></textarea>
+          <div class="flex items-center gap-md p-md bg-surface-container-low border-l-4 border-primary">
+            <span class="material-symbols-outlined text-primary text-[18px]">info</span>
+            <p class="text-body-sm text-on-surface-variant">Scans are throttled to {{ throttle_pps }} packets/sec to prevent IDS alerts. Max 256 targets per run.</p>
+          </div>
+        </div>
+
+        <!-- Step 2: Credentials & Templates -->
+        <div class="space-y-md">
+          <div class="space-y-xs">
+            <label class="block text-body-sm text-on-surface-variant uppercase tracking-wider">Probe Method</label>
+            <select name="method" class="w-full bg-surface-container-lowest border border-outline-variant rounded p-md text-body-sm text-on-surface outline-none focus:border-primary">
+              <option value="icmp" selected>PING/ICMP — fast reachability</option>
+              <option value="snmp_v3">SNMP v3 — Core_Production_v3 (AES-256)</option>
+              <option value="snmp_v2c">SNMP v2c — Edge_Switches (Public)</option>
+              <option value="snmp_v1">SNMP v1 — Legacy_UPS_RO</option>
+              <option value="ssh_api">SSH/API</option>
+              <option value="http">HTTP</option>
+            </select>
+          </div>
+          <div class="space-y-xs">
+            <label class="block text-body-sm text-on-surface-variant uppercase tracking-wider">Device Template</label>
+            <select class="w-full bg-surface-container-lowest border border-outline-variant rounded p-md text-body-sm text-on-surface outline-none focus:border-primary">
+              <option>Cisco Catalyst / Nexus Suite</option>
+              <option>Juniper MX/EX Series</option>
+              <option>Arista 7000 Leaf/Spine</option>
+              <option>Generic SNMP Linux Host</option>
+            </select>
+            <p class="text-[10px] text-slate-500">Discovered hosts go to a "Discovered" group as <span class="data-mono">device_type=server</span>. You can promote them per-row.</p>
+          </div>
+          <div class="pt-md flex justify-end gap-sm">
+            <a href="{% url 'automation' %}" class="bg-surface-container-highest border border-outline-variant px-lg py-sm rounded text-body-sm uppercase tracking-widest text-on-surface-variant">Cancel</a>
+            <button type="submit" class="bg-primary text-on-primary-container px-lg py-sm rounded text-body-sm font-bold uppercase tracking-widest">Execute Scan</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Recent Discoveries Log -->
+    <section class="bg-surface-container border border-outline-variant rounded-xl overflow-hidden">
+      <div class="p-md border-b border-outline-variant flex items-center justify-between">
+        <div class="flex items-center gap-sm">
+          <span class="material-symbols-outlined text-secondary">history</span>
+          <h2 class="font-h2 uppercase text-[12px] tracking-widest text-on-surface">Recent Discoveries Log</h2>
+        </div>
+        <span class="text-[10px] data-mono text-on-surface-variant">LIVE UPDATE: <span class="text-secondary">ON</span></span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse">
+          <thead class="bg-surface-container-lowest border-b border-outline-variant">
+            <tr>
+              <th class="px-md py-sm text-left text-[11px] data-mono text-on-surface-variant uppercase">Timestamp</th>
+              <th class="px-md py-sm text-left text-[11px] data-mono text-on-surface-variant uppercase">Device Identity</th>
+              <th class="px-md py-sm text-left text-[11px] data-mono text-on-surface-variant uppercase">Method</th>
+              <th class="px-md py-sm text-left text-[11px] data-mono text-on-surface-variant uppercase">Status</th>
+              <th class="px-md py-sm text-right text-[11px] data-mono text-on-surface-variant uppercase">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="data-mono text-[13px]">
+            {% for ev in events %}
+            <tr class="{% cycle '' 'bg-surface-container-low' %} border-b border-outline-variant hover:bg-surface-container-highest/30 transition-colors">
+              <td class="px-md py-2 text-on-surface-variant">{{ ev.timestamp|date:"H:i:s" }}</td>
+              <td class="px-md py-2">
+                <div class="flex items-center gap-sm">
+                  <span class="w-1.5 h-1.5 rounded-full {% if ev.status == 'provisioned' %}bg-secondary{% elif ev.status == 'manual_review' %}bg-tertiary{% elif ev.status == 'auth_failure' %}bg-error{% elif ev.status == 'unreachable' %}bg-outline{% else %}bg-primary{% endif %}"></span>
+                  <span>{{ ev.identity|default:"unknown-host" }} <span class="text-[10px] text-slate-500">({{ ev.ip }})</span></span>
+                </div>
+              </td>
+              <td class="px-md py-2"><span class="bg-surface-container-highest px-sm py-xs rounded text-[10px]">{{ ev.get_method_display }}</span></td>
+              <td class="px-md py-2 font-bold
+                {% if ev.status == 'provisioned' %}text-secondary
+                {% elif ev.status == 'manual_review' %}text-tertiary
+                {% elif ev.status == 'auth_failure' %}text-error
+                {% elif ev.status == 'unreachable' %}text-outline
+                {% else %}text-primary{% endif %}">{{ ev.get_status_display }}</td>
+              <td class="px-md py-2 text-right">
+                {% if ev.status == 'manual_review' or ev.status == 'pending' %}
+                <form method="post" class="inline m-0">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="provision"/>
+                  <input type="hidden" name="event_id" value="{{ ev.pk }}"/>
+                  <button type="submit" class="text-[10px] uppercase font-bold text-secondary border border-secondary/30 px-2 py-0.5 hover:bg-secondary hover:text-on-secondary transition-colors">Provision</button>
+                </form>
+                {% else %}
+                <span class="material-symbols-outlined text-[16px] text-slate-500 cursor-pointer">more_vert</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-slate-500" style="padding: 32px;">No discoveries yet. Submit an IP range above to start scanning.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Right column -->
+  <div class="col-span-12 lg:col-span-4 space-y-gutter">
+
+    <!-- Core Health -->
+    <section class="bg-surface-container border border-outline-variant rounded-xl overflow-hidden">
+      <div class="p-md border-b border-outline-variant bg-surface-container-highest/20">
+        <div class="flex items-center gap-sm">
+          <span class="material-symbols-outlined text-primary">vital_signs</span>
+          <h2 class="font-h2 uppercase text-[12px] tracking-widest text-on-surface">NOC Sentinel Core Health</h2>
+        </div>
+      </div>
+      <div class="p-md grid grid-cols-2 gap-sm">
+        {% for h in health %}
+        <div class="bg-surface-container-low border-l-4
+          {% if h.status == 'up' %}border-secondary{% elif h.status == 'warning' %}border-tertiary{% elif h.status == 'down' %}border-error{% else %}border-outline{% endif %}
+          p-sm flex flex-col justify-between h-20">
+          <span class="text-[11px] data-mono text-on-surface-variant uppercase font-bold">{{ h.label }}</span>
+          <span class="data-mono text-[16px]
+            {% if h.status == 'up' %}text-secondary{% elif h.status == 'warning' %}text-tertiary{% elif h.status == 'down' %}text-error{% else %}text-outline{% endif %}">{{ h.value }}</span>
+          <div class="w-full h-1 bg-surface-container-highest mt-2 overflow-hidden">
+            <div class="h-full {% if h.status == 'up' %}bg-secondary{% elif h.status == 'warning' %}bg-tertiary{% elif h.status == 'down' %}bg-error{% else %}bg-outline{% endif %}" style="width: {{ h.pct }}%"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Auto-Restart Policy -->
+    <section class="bg-surface-container border border-outline-variant rounded-xl overflow-hidden">
+      <div class="p-md border-b border-outline-variant flex items-center justify-between">
+        <div class="flex items-center gap-sm">
+          <span class="material-symbols-outlined text-secondary">autorenew</span>
+          <h2 class="font-h2 uppercase text-[12px] tracking-widest text-on-surface">Auto-Restart Policy</h2>
+        </div>
+        <form method="post" class="m-0">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="toggle_master"/>
+          <button type="submit" class="w-8 h-4 {% if auto_master %}bg-secondary{% else %}bg-outline{% endif %} rounded-full relative cursor-pointer block" title="Master switch">
+            <div class="absolute {% if auto_master %}right-0.5{% else %}left-0.5{% endif %} top-0.5 w-3 h-3 bg-white rounded-full transition-all"></div>
+          </button>
+        </form>
+      </div>
+      <div class="p-md space-y-md">
+        {% for r in rules %}
+        <div class="flex items-center justify-between p-sm border border-outline-variant rounded bg-surface-container-lowest">
+          <div class="flex flex-col flex-1 min-w-0">
+            <span class="text-body-base text-on-surface truncate">{{ r.name }}</span>
+            <span class="text-[10px] text-on-surface-variant truncate">{{ r.description|default:"—" }}</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <form method="post" class="m-0">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="toggle_rule"/>
+              <input type="hidden" name="rule_id" value="{{ r.pk }}"/>
+              <button type="submit" class="material-symbols-outlined {% if r.enabled %}text-secondary{% else %}text-outline{% endif %} hover:opacity-80" title="Toggle">{% if r.enabled %}toggle_on{% else %}toggle_off{% endif %}</button>
+            </form>
+            {% if not r.is_builtin %}
+            <form method="post" class="m-0">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete_rule"/>
+              <input type="hidden" name="rule_id" value="{{ r.pk }}"/>
+              <button type="submit" class="material-symbols-outlined text-slate-600 hover:text-error text-[16px]" title="Delete">close</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+
+        <div class="pt-sm border-t border-outline-variant">
+          <details class="bg-surface-container-highest/20 border border-dashed border-outline-variant rounded">
+            <summary class="cursor-pointer p-md text-center list-none hover:text-primary transition-colors">
+              <span class="material-symbols-outlined text-[18px] align-middle text-on-surface-variant">add_circle</span>
+              <span class="text-body-sm text-on-surface-variant uppercase tracking-widest ml-1">Add Custom Rule</span>
+            </summary>
+            <form method="post" class="p-md space-y-sm">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="add_rule"/>
+              <input type="text" name="rule_name" placeholder="Rule name (e.g. Cache Warmer)" required/>
+              <input type="text" name="rule_desc" placeholder="Trigger description"/>
+              <div class="flex justify-end"><button type="submit" class="btn-noc-primary"><span class="material-symbols-outlined text-[14px]">add</span>Add</button></div>
+            </form>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Automation Efficiency -->
+    <div class="bg-primary-container/20 border border-primary-container/50 p-lg rounded-xl flex items-center justify-between">
+      <div class="space-y-xs">
+        <p class="text-[10px] uppercase font-bold text-primary tracking-widest">Automation Efficiency</p>
+        <h3 class="text-[24px] font-bold tracking-tight text-on-primary-fixed">{{ efficiency_pct }}%</h3>
+        <p class="text-[11px] text-on-surface-variant">Sensors checked in the last hour</p>
+      </div>
+      <div class="w-16 h-16 rounded-full border-4 border-primary border-t-transparent animate-spin-slow flex items-center justify-center">
+        <span class="material-symbols-outlined text-primary text-2xl">rocket_launch</span>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

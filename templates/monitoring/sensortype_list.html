@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block title %}Sensor Types · NetMonitor NOC{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-end mb-md pb-sm border-b border-slate-800">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
+      <span class="material-symbols-outlined text-blue-400">category</span>
+      Sensor Types
+    </h1>
+    <p class="text-body-sm text-slate-500 mt-1">{{ sensor_types|length }} type{{ sensor_types|length|pluralize }} registered · {{ handler_count }} check handler{{ handler_count|pluralize }} available</p>
+  </div>
+  <div class="flex gap-2">
+    <a href="{% url 'sensor_type_create' %}" class="btn-noc-primary"><span class="material-symbols-outlined text-[16px]">add</span>New Type</a>
+  </div>
+</div>
+
+<form method="post" action="{% url 'sensor_type_bulk_delete' %}" id="bulk-form" onsubmit="return confirm('Delete the selected sensor types? Built-in and in-use types will be skipped.');">
+  {% csrf_token %}
+
+  {% if user.is_admin %}
+  <div class="panel mb-md">
+    <div class="panel-body" style="padding: 10px 16px;">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-3">
+          <label class="m-0 flex items-center gap-2" style="text-transform:none; letter-spacing:0; font-family:'Inter';">
+            <input type="checkbox" id="select-all" onchange="toggleAll(this)"/>
+            <span class="text-slate-300 text-sm">Select all (custom only)</span>
+          </label>
+          <span id="selection-count" class="text-[11px] data-mono text-slate-500">0 selected</span>
+        </div>
+        <button type="submit" class="btn-noc-danger" id="bulk-delete-btn" disabled>
+          <span class="material-symbols-outlined text-[16px]">delete_sweep</span>Delete Selected
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% regroup sensor_types by get_category_display as type_groups %}
+  {% for group in type_groups %}
+  <div class="panel mb-md">
+    <div class="panel-header">
+      <h3>{{ group.grouper }}<span class="text-[11px] data-mono text-slate-500 ml-2">{{ group.list|length }}</span></h3>
+    </div>
+    <table class="noc-table">
+      <thead>
+        <tr>
+          {% if user.is_admin %}<th style="width: 40px;"><span class="sr-only">Select</span></th>{% endif %}
+          <th>Code</th>
+          <th>Label</th>
+          <th>Default Port</th>
+          <th>Handler</th>
+          <th>In Use</th>
+          <th style="width: 60px;">Built-in</th>
+          <th style="width: 140px;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in group.list %}
+        <tr {% cycle '' 'class="alt"' %}>
+          {% if user.is_admin %}
+          <td>
+            {% if not t.is_builtin and t.usage_count == 0 %}
+              <input type="checkbox" name="selected_ids" value="{{ t.pk }}" class="bulk-cb" onchange="updateSelection()"/>
+            {% else %}
+              <span title="{% if t.is_builtin %}Built-in (locked){% else %}In use ({{ t.usage_count }} sensor{{ t.usage_count|pluralize }}){% endif %}" class="text-slate-700"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+            {% endif %}
+          </td>
+          {% endif %}
+          <td class="mono text-blue-400">{{ t.code }}</td>
+          <td class="font-bold">{{ t.label }}{% if t.description %}<div class="text-[11px] text-slate-500 mt-1 font-normal">{{ t.description|truncatechars:90 }}</div>{% endif %}</td>
+          <td class="mono">{% if t.default_port %}<span class="text-blue-400">{{ t.default_port }}</span>{% else %}<span class="text-slate-600">—</span>{% endif %}</td>
+          <td class="mono text-slate-400">{% if t.check_handler %}{{ t.check_handler }}{% else %}<span class="text-slate-600">{{ t.code }}</span>{% endif %}</td>
+          <td class="mono">{% if t.usage_count %}<span class="text-secondary">{{ t.usage_count }}</span>{% else %}<span class="text-slate-600">0</span>{% endif %}</td>
+          <td>{% if t.is_builtin %}<span class="pill-status pill-up">YES</span>{% else %}<span class="pill-status pill-unknown">NO</span>{% endif %}</td>
+          <td>
+            <div class="flex gap-1">
+              <a href="{% url 'sensor_type_edit' t.pk %}" class="btn-noc-icon" title="Edit"><span class="material-symbols-outlined text-[18px]">edit</span></a>
+              {% if not t.is_builtin %}
+                <a href="{% url 'sensor_type_delete' t.pk %}" class="btn-noc-icon danger" title="Delete"><span class="material-symbols-outlined text-[18px]">delete</span></a>
+              {% else %}
+                <span class="btn-noc-icon" style="opacity: 0.3; cursor: not-allowed;" title="Built-in types cannot be deleted"><span class="material-symbols-outlined text-[18px]">lock</span></span>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% empty %}
+  <div class="panel">
+    <div class="empty-noc">
+      <span class="material-symbols-outlined">category</span>
+      <p class="text-slate-500 mb-3">No sensor types defined.</p>
+      <a href="{% url 'sensor_type_create' %}" class="btn-noc-primary"><span class="material-symbols-outlined text-[16px]">add</span>Create Type</a>
+    </div>
+  </div>
+  {% endfor %}
+</form>
+
+<script>
+  function updateSelection() {
+    const checked = document.querySelectorAll('.bulk-cb:checked');
+    const count = checked.length;
+    document.getElementById('selection-count').textContent = count + (count === 1 ? ' selected' : ' selected');
+    document.getElementById('bulk-delete-btn').disabled = count === 0;
+  }
+  function toggleAll(masterEl) {
+    document.querySelectorAll('.bulk-cb').forEach(cb => { cb.checked = masterEl.checked; });
+    updateSelection();
+  }
+</script>
+{% endblock %}

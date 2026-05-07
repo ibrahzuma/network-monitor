@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% block title %}System Settings · NetMonitor NOC{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <div class="flex justify-between items-end mb-md pb-sm border-b border-slate-800">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
+        <span class="material-symbols-outlined text-blue-400">settings</span>
+        System Settings
+      </h1>
+      <p class="text-body-sm text-slate-500 mt-1">Time source &amp; timezone — applied across the entire app.</p>
+    </div>
+    <div class="flex gap-2">
+      <a href="{% url 'alert_settings' %}" class="btn-noc-secondary"><span class="material-symbols-outlined text-[16px]">notifications</span>Notifications</a>
+    </div>
+  </div>
+
+  <!-- NTP probe status panel -->
+  <div class="panel mb-md">
+    <div class="panel-header">
+      <h3>NTP Status</h3>
+      <span class="pill-status pill-{% if ntp_status.status == 'up' %}up{% elif ntp_status.status == 'warning' %}warning{% else %}down{% endif %}">{{ ntp_status.status|upper }}</span>
+    </div>
+    <div class="panel-body">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-md">
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-slate-500 data-mono mb-1">Server</p>
+          <p class="data-mono text-on-surface text-sm">{{ ntp_status.host }}</p>
+        </div>
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-slate-500 data-mono mb-1">Round-trip</p>
+          <p class="data-mono text-on-surface text-sm">{% if ntp_status.rt %}{{ ntp_status.rt|floatformat:0 }} ms{% else %}<span class="text-slate-500">—</span>{% endif %}</p>
+        </div>
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-slate-500 data-mono mb-1">Drift vs system</p>
+          <p class="data-mono text-sm
+            {% if ntp_status.offset_ms is not None %}
+              {% if ntp_status.offset_ms|floatformat:0 == '0' or ntp_status.offset_ms < 100 and ntp_status.offset_ms > -100 %}text-secondary{% else %}text-tertiary{% endif %}
+            {% endif %}">
+            {% if ntp_status.offset_ms is not None %}{{ ntp_status.offset_ms|floatformat:0 }} ms{% else %}<span class="text-slate-500">—</span>{% endif %}
+          </p>
+        </div>
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-slate-500 data-mono mb-1">Local now</p>
+          <p class="data-mono text-on-surface text-sm" id="local-now">{% now "Y-m-d H:i:s" %}</p>
+        </div>
+      </div>
+      {% if ntp_status.message %}
+      <p class="mt-3 text-[11px] data-mono text-slate-500">{{ ntp_status.message }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Settings form -->
+  <div class="panel">
+    <div class="panel-header"><h3>Configuration</h3></div>
+    <div class="panel-body">
+      <form method="post" class="space-y-4">
+        {% csrf_token %}
+
+        <div>
+          <label for="{{ form.ntp_source.id_for_label }}">{{ form.ntp_source.label }}</label>
+          {{ form.ntp_source }}
+          <p class="text-[11px] text-slate-500 mt-1">"Default" picks a regional NTP pool based on the country selected below. "Custom" lets you enter your own server.</p>
+          {% for error in form.ntp_source.errors %}<p class="text-[11px] text-error mt-1 data-mono">⚠ {{ error }}</p>{% endfor %}
+        </div>
+
+        <div>
+          <label for="{{ form.country.id_for_label }}">Country / region (default NTP)</label>
+          {{ form.country }}
+          <p class="text-[11px] text-slate-500 mt-1">Used when NTP source is "Default".</p>
+          {% for error in form.country.errors %}<p class="text-[11px] text-error mt-1 data-mono">⚠ {{ error }}</p>{% endfor %}
+        </div>
+
+        <div>
+          <label for="{{ form.custom_ntp_server.id_for_label }}">Custom NTP server</label>
+          {{ form.custom_ntp_server }}
+          <p class="text-[11px] text-slate-500 mt-1">Hostname or IP. Examples: <span class="data-mono text-blue-400">time.google.com</span>, <span class="data-mono text-blue-400">time.cloudflare.com</span>, <span class="data-mono text-blue-400">10.0.0.5</span>.</p>
+          {% for error in form.custom_ntp_server.errors %}<p class="text-[11px] text-error mt-1 data-mono">⚠ {{ error }}</p>{% endfor %}
+        </div>
+
+        <div>
+          <label for="{{ form.timezone.id_for_label }}">Timezone</label>
+          {{ form.timezone }}
+          <p class="text-[11px] text-slate-500 mt-1">All timestamps rendered across the app — dashboard, alarms, sensor checks, reports — will use this timezone.</p>
+          {% for error in form.timezone.errors %}<p class="text-[11px] text-error mt-1 data-mono">⚠ {{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="flex justify-between items-center pt-4 border-t border-slate-800">
+          <p class="text-[11px] data-mono text-slate-500">Last updated: {{ setting.updated_at|date:"Y-m-d H:i:s T" }}</p>
+          <button type="submit" class="btn-noc-primary"><span class="material-symbols-outlined text-[16px]">save</span>Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

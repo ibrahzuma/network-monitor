@@ -1,0 +1,70 @@
+from django.db import migrations, models
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ('monitoring', '0001_initial'),
+    ]
+
+    operations = [
+        migrations.AlterField(
+            model_name='sensor',
+            name='sensor_type',
+            field=models.CharField(
+                max_length=32,
+                choices=[
+                    ('ping', 'ICMP Ping'),
+                    ('tcp_port', 'TCP Port'),
+                    ('dns_a', 'DNS A Record'),
+                    ('dns_aaaa', 'DNS AAAA Record'),
+                    ('mx_record', 'MX Record'),
+                    ('http', 'HTTP Status'),
+                    ('http_keyword', 'HTTP Keyword'),
+                    ('http_header', 'HTTP Header'),
+                    ('http_redirect', 'HTTP Redirect'),
+                    ('http_post', 'HTTP POST'),
+                    ('http_size', 'HTTP Body Size'),
+                    ('http_response_time', 'HTTP Response Time'),
+                    ('http_status_200', 'HTTP 200 Strict'),
+                    ('graphql_intro', 'GraphQL Introspection'),
+                    ('websocket', 'WebSocket Upgrade'),
+                    ('https_cert', 'HTTPS Certificate'),
+                    ('https_cert_expiry', 'HTTPS Cert Expiry'),
+                    ('ssl_handshake', 'SSL Handshake'),
+                    ('ssl_protocol', 'SSL Protocol'),
+                    ('smtp_banner', 'SMTP Banner'),
+                    ('smtp_port', 'SMTP Port'),
+                    ('imap_port', 'IMAP Port'),
+                    ('pop3_port', 'POP3 Port'),
+                    ('ssh_banner', 'SSH Banner'),
+                    ('ssh_port', 'SSH Port'),
+                    ('telnet_port', 'Telnet Port'),
+                    ('rdp_port', 'RDP Port'),
+                    ('vnc_port', 'VNC Port'),
+                    ('ftp_banner', 'FTP Banner'),
+                    ('ftp_port', 'FTP Port'),
+                    ('postgres_port', 'PostgreSQL Port'),
+                    ('mysql_port', 'MySQL Port'),
+                    ('mongo_port', 'MongoDB Port'),
+                    ('redis_ping', 'Redis PING'),
+                    ('memcached_stats', 'Memcached STATS'),
+                    ('ldap_port', 'LDAP Port'),
+                    ('mqtt_port', 'MQTT Port'),
+                    ('ntp_query', 'NTP Query'),
+                    ('cpu', 'CPU Usage (sim)'),
+                    ('memory', 'Memory Usage (sim)'),
+                    ('disk', 'Disk Usage (sim)'),
+                    ('load', 'Load Average (sim)'),
+                    ('uptime', 'Uptime (sim)'),
+                    ('processes', 'Process Count (sim)'),
+                    ('network_io', 'Network I/O (sim)'),
+                    ('temperature', 'Temperature (sim)'),
+                    ('humidity', 'Humidity (sim)'),
+                    ('battery', 'Battery Level (sim)'),
+                    ('queue_depth', 'Queue Depth (sim)'),
+                    ('error_rate', 'Error Rate (sim)'),
+                ],
+            ),
+        ),
+    ]

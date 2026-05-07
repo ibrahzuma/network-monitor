@@ -1,0 +1,31 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path('', views.SensorListView.as_view(), name='sensor_list'),
+    path('automation/', views.AutomationView.as_view(), name='automation'),
+    path('maintenance/', views.MaintenanceWindowListView.as_view(), name='maintenance_list'),
+    path('maintenance/create/', views.MaintenanceWindowCreateView.as_view(), name='maintenance_create'),
+    path('maintenance/<int:pk>/edit/', views.MaintenanceWindowUpdateView.as_view(), name='maintenance_edit'),
+    path('maintenance/<int:pk>/delete/', views.MaintenanceWindowDeleteView.as_view(), name='maintenance_delete'),
+    path('audit/', views.AuditLogView.as_view(), name='audit_log'),
+    path('report-schedules/', views.ReportScheduleListView.as_view(), name='report_schedule_list'),
+    path('custom-checks/', views.CustomCheckListView.as_view(), name='custom_check_list'),
+    path('custom-checks/create/', views.CustomCheckCreateView.as_view(), name='custom_check_create'),
+    path('custom-checks/<int:pk>/edit/', views.CustomCheckUpdateView.as_view(), name='custom_check_edit'),
+    path('custom-checks/<int:pk>/delete/', views.CustomCheckDeleteView.as_view(), name='custom_check_delete'),
+    path('create/', views.SensorCreateView.as_view(), name='sensor_create'),
+    path('bulk-delete/', views.SensorBulkDeleteView.as_view(), name='sensor_bulk_delete'),
+    path('<int:pk>/clone/', views.SensorCloneView.as_view(), name='sensor_clone'),
+    path('<int:pk>/pause/', views.SensorPauseView.as_view(), name='sensor_pause'),
+    path('types/', views.SensorTypeListView.as_view(), name='sensor_type_list'),
+    path('types/create/', views.SensorTypeCreateView.as_view(), name='sensor_type_create'),
+    path('types/bulk-delete/', views.SensorTypeBulkDeleteView.as_view(), name='sensor_type_bulk_delete'),
+    path('types/<int:pk>/edit/', views.SensorTypeUpdateView.as_view(), name='sensor_type_edit'),
+    path('types/<int:pk>/delete/', views.SensorTypeDeleteView.as_view(), name='sensor_type_delete'),
+    path('<int:pk>/', views.SensorDetailView.as_view(), name='sensor_detail'),
+    path('<int:pk>/edit/', views.SensorUpdateView.as_view(), name='sensor_edit'),
+    path('<int:pk>/delete/', views.SensorDeleteView.as_view(), name='sensor_delete'),
+    path('<int:pk>/run/', views.RunCheckView.as_view(), name='run_check'),
+    path('<int:pk>/export/', views.ExportSensorCSV.as_view(), name='export_sensor_csv'),
+]

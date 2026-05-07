@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+{% block title %}{{ sensor.name }} · NetMonitor NOC{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-end mb-md pb-sm border-b border-slate-800">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
+      <span class="dot dot-{{ sensor.status }}" style="width:12px; height:12px;"></span>
+      {{ sensor.name }}
+    </h1>
+    <p class="text-body-sm text-slate-500 mt-1 data-mono uppercase">{{ sensor.get_sensor_type_display }} · <a href="{% url 'device_detail' sensor.device.pk %}" class="text-blue-400 hover:underline">{{ sensor.device.name }}</a> ({{ sensor.device.address }}{% if sensor.port %}<span class="text-blue-400">:{{ sensor.port }}</span>{% endif %})</p>
+  </div>
+  <div class="flex gap-2">
+    {% if user.can_write %}
+    <a href="{% url 'run_check' sensor.pk %}" class="btn-noc-success"><span class="material-symbols-outlined text-[16px]">play_arrow</span>Run Check</a>
+    {% endif %}
+    {% if user.can_write %}
+      {% if sensor.is_paused %}
+      <form method="post" action="{% url 'sensor_pause' sensor.pk %}" class="m-0">{% csrf_token %}<input type="hidden" name="action" value="resume"/><button type="submit" class="btn-noc-secondary"><span class="material-symbols-outlined text-[16px]">play_circle</span>Resume (paused until {{ sensor.paused_until|date:"H:i" }})</button></form>
+      {% else %}
+      <details class="relative inline-block m-0">
+        <summary class="btn-noc-secondary list-none cursor-pointer"><span class="material-symbols-outlined text-[16px]">pause_circle</span>Pause ▾</summary>
+        <div class="absolute right-0 mt-1 z-20 bg-surface-container-high border border-outline-variant rounded shadow-lg flex flex-col" style="min-width: 140px;">
+          <form method="post" action="{% url 'sensor_pause' sensor.pk %}" class="m-0"><input type="hidden" name="action" value="pause"/><input type="hidden" name="minutes" value="15"/>{% csrf_token %}<button type="submit" class="block w-full text-left px-3 py-2 text-xs hover:bg-slate-700">15 minutes</button></form>
+          <form method="post" action="{% url 'sensor_pause' sensor.pk %}" class="m-0"><input type="hidden" name="action" value="pause"/><input type="hidden" name="minutes" value="60"/>{% csrf_token %}<button type="submit" class="block w-full text-left px-3 py-2 text-xs hover:bg-slate-700">1 hour</button></form>
+          <form method="post" action="{% url 'sensor_pause' sensor.pk %}" class="m-0"><input type="hidden" name="action" value="pause"/><input type="hidden" name="minutes" value="240"/>{% csrf_token %}<button type="submit" class="block w-full text-left px-3 py-2 text-xs hover:bg-slate-700">4 hours</button></form>
+          <form method="post" action="{% url 'sensor_pause' sensor.pk %}" class="m-0"><input type="hidden" name="action" value="pause"/><input type="hidden" name="minutes" value="1440"/>{% csrf_token %}<button type="submit" class="block w-full text-left px-3 py-2 text-xs hover:bg-slate-700">24 hours</button></form>
+        </div>
+      </details>
+      {% endif %}
+    {% endif %}
+    {% if user.can_write %}
+    <form method="post" action="{% url 'sensor_clone' sensor.pk %}" class="m-0">
+      {% csrf_token %}
+      <button type="submit" class="btn-noc-secondary" title="Duplicate this sensor"><span class="material-symbols-outlined text-[16px]">content_copy</span>Clone</button>
+    </form>
+    <a href="{% url 'sensor_edit' sensor.pk %}" class="btn-noc-secondary"><span class="material-symbols-outlined text-[16px]">edit</span>Edit</a>
+    <a href="{% url 'sensor_delete' sensor.pk %}" class="btn-noc-danger"><span class="material-symbols-outlined text-[16px]">delete</span>Delete</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Stat row -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-gutter mb-md">
+  <div class="panel">
+    <div class="panel-body">
+      <p class="text-[11px] uppercase tracking-wider text-slate-500 data-mono mb-2">Status</p>
+      <span class="pill-status pill-{{ sensor.status }}">{{ sensor.status|upper }}</span>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-body">
+      <p class="text-[11px] uppercase tracking-wider text-slate-500 data-mono mb-2">Response</p>
+      <p class="data-mono text-xl text-blue-400">{% if sensor.last_response_time %}{{ sensor.last_response_time|floatformat:1 }} ms{% else %}<span class="text-slate-500">—</span>{% endif %}</p>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-body">
+      <p class="text-[11px] uppercase tracking-wider text-slate-500 data-mono mb-2">Frequency</p>
+      <p class="data-mono text-xl text-on-surface">{{ sensor.frequency }}<span class="text-slate-500 text-sm ml-1">s</span></p>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-body">
+      <p class="text-[11px] uppercase tracking-wider text-slate-500 data-mono mb-2">Last Checked</p>
+      <p class="data-mono text-sm text-on-surface">{% if sensor.last_checked %}{{ sensor.last_checked|timesince }} ago{% else %}<span class="text-error">NEVER</span>{% endif %}</p>
+    </div>
+  </div>
+</div>
+
+{% if sensor.channels.all %}
+<!-- Channels (PRTG-style multi-metric) -->
+<div class="panel mb-md">
+  <div class="panel-header">
+    <h3>Channels · {{ sensor.channels.count }}</h3>
+    <span class="text-[11px] data-mono text-slate-500">secondary metrics</span>
+  </div>
+  <table class="noc-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Last Value</th>
+        <th>Unit</th>
+        <th>Updated</th>
+      </tr>
+    </thead>
+    <tbody class="mono">
+      {% for c in sensor.channels.all %}
+      <tr {% cycle '' 'class="alt"' %}>
+        <td class="font-bold text-on-surface">{{ c.name }}</td>
+        <td class="text-blue-400">{% if c.last_text %}{{ c.last_text }}{% elif c.last_value is not None %}{{ c.last_value|floatformat:2 }}{% else %}—{% endif %}</td>
+        <td class="text-slate-400">{{ c.unit|default:"—" }}</td>
+        <td class="text-slate-500">{{ c.updated_at|timesince }} ago</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<!-- Chart -->
+<div class="panel mb-md">
+  <div class="panel-header">
+    <h3>Response Time History</h3>
+    <span class="text-[11px] data-mono text-slate-500">last 20 checks</span>
+  </div>
+  <div class="panel-body">
+    <canvas id="responseChart" height="80"></canvas>
+  </div>
+</div>
+
+<!-- History -->
+<div class="panel">
+  <div class="panel-header">
+    <h3>Check History</h3>
+    <a href="{% url 'export_sensor_csv' sensor.pk %}" class="btn-noc-secondary"><span class="material-symbols-outlined text-[16px]">download</span>Export CSV</a>
+  </div>
+  <table class="noc-table">
+    <thead>
+      <tr>
+        <th>Timestamp</th>
+        <th style="width: 40px;">Status</th>
+        <th>Response Time</th>
+        <th>Message</th>
+      </tr>
+    </thead>
+    <tbody class="mono">
+      {% for result in results %}
+      <tr {% cycle '' 'class="alt"' %}>
+        <td class="text-slate-400">{{ result.timestamp|date:"Y-m-d H:i:s" }}</td>
+        <td><span class="dot dot-{{ result.status }}"></span></td>
+        <td>{% if result.response_time %}{{ result.response_time|floatformat:1 }} ms{% else %}<span class="text-slate-500">—</span>{% endif %}</td>
+        <td class="text-slate-400">{{ result.message }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" class="text-center text-slate-500" style="padding: 32px;">No check results yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const ctx = document.getElementById('responseChart').getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 200);
+  grad.addColorStop(0, 'rgba(59, 130, 246, 0.30)');
+  grad.addColorStop(1, 'rgba(59, 130, 246, 0)');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: {{ chart_labels|safe }},
+      datasets: [{
+        label: 'Response Time (ms)',
+        data: {{ chart_data|safe }},
+        borderColor: '#3b82f6',
+        backgroundColor: grad,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor: '#0b1326', borderColor: '#424754', borderWidth: 1, cornerRadius: 2, padding: 10 }
+      },
+      scales: {
+        y: { beginAtZero: true, grid: { color: 'rgba(66, 71, 84, 0.3)' }, ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 } } },
+        x: { grid: { display: false }, ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 } } }
+      }
+    }
+  });
+</script>
+{% endblock %}

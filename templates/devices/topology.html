@@ -1,0 +1,258 @@
+{% extends 'base.html' %}
+{% block title %}Topology · NetMonitor NOC{% endblock %}
+
+{% block extra_css %}
+<style>
+  .topology-grid {
+    background-image: radial-gradient(#1e293b 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  .zebra tr:nth-child(even) { background-color: rgba(30, 41, 59, 0.4); }
+  .zebra tr:nth-child(odd)  { background-color: rgba(26, 36, 54, 0.4); }
+  .topo-node { transition: filter .15s, transform .15s; }
+  .topo-node:hover { filter: brightness(1.4); }
+  .topo-node-link { cursor: pointer; }
+  .topo-node-link:focus { outline: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Pull margin off content so the explorer fills the available pane -->
+<div class="-mx-3 -mt-3 -mb-8 flex h-[calc(100vh-2.5rem-1.5rem)]">
+
+  <!-- Map Canvas -->
+  <div class="flex-1 relative topology-grid bg-surface overflow-hidden">
+
+    <!-- Toolbar -->
+    <div class="absolute top-4 left-4 z-10 flex gap-2">
+      <div class="bg-surface-container border border-outline-variant flex rounded-sm overflow-hidden">
+        <button type="button" id="btn-zoom-in" class="px-3 py-1.5 hover:bg-surface-container-highest border-r border-outline-variant" title="Zoom in">
+          <span class="material-symbols-outlined text-on-surface text-[18px]">zoom_in</span>
+        </button>
+        <button type="button" id="btn-zoom-out" class="px-3 py-1.5 hover:bg-surface-container-highest border-r border-outline-variant" title="Zoom out">
+          <span class="material-symbols-outlined text-on-surface text-[18px]">zoom_out</span>
+        </button>
+        <button type="button" id="btn-zoom-fit" class="px-3 py-1.5 hover:bg-surface-container-highest" title="Fit to screen">
+          <span class="material-symbols-outlined text-on-surface text-[18px]">fit_screen</span>
+        </button>
+      </div>
+      <div class="bg-surface-container border border-outline-variant px-3 py-1.5 flex items-center gap-2 rounded-sm">
+        <span class="text-[10px] font-bold text-slate-500 uppercase">Live Stream</span>
+        <div class="w-2 h-2 rounded-full bg-secondary animate-pulse" id="topo-live-dot"></div>
+      </div>
+      <div class="bg-surface-container border border-outline-variant px-3 py-1.5 flex items-center gap-3 rounded-sm">
+        <span class="text-[10px] font-bold text-slate-500 uppercase">Core: <span class="{% if core_status == 'up' %}text-secondary{% elif core_status == 'down' %}text-error{% elif core_status == 'warning' %}text-tertiary{% else %}text-outline{% endif %}">{{ core_status|upper }}</span></span>
+        <span class="text-[10px] font-bold text-slate-500 uppercase">Groups: <span class="text-on-surface">{{ total_groups }}</span></span>
+        <span class="text-[10px] font-bold text-slate-500 uppercase">Visible Nodes: <span class="text-on-surface">{{ total_devices_in_view }}</span></span>
+        {% if active_alerts_count %}<span class="text-[10px] font-bold uppercase text-error">{{ active_alerts_count }} ACTIVE</span>{% endif %}
+      </div>
+    </div>
+
+    <!-- SVG Graph -->
+    <div class="w-full h-full flex items-center justify-center">
+      <svg id="topo-svg" class="w-full h-full" viewBox="0 0 {{ vb_w }} {{ vb_h }}" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="0" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#334155"/>
+          </marker>
+        </defs>
+
+        <!-- Edges -->
+        {% for e in edges %}
+        <line data-edge-id="{{ e.id }}"
+              x1="{{ e.x1 }}" y1="{{ e.y1 }}" x2="{{ e.x2 }}" y2="{{ e.y2 }}"
+              stroke="{{ e.color }}"
+              stroke-width="{{ e.width|default:2 }}"
+              {% if e.dashed %}stroke-dasharray="6,4"{% endif %} />
+        {% endfor %}
+
+        <!-- Nodes -->
+        {% for n in nodes %}
+          {% if n.pk %}
+          <a href="?device={{ n.pk }}" class="topo-node-link">
+          {% else %}
+          <a href="#" class="topo-node-link" onclick="return false">
+          {% endif %}
+            <g class="topo-node" data-node-id="{{ n.id }}" data-status="{{ n.status }}" transform="translate({{ n.x }},{{ n.y }})">
+              <title>{{ n.tooltip }}</title>
+              <rect width="60" height="60" rx="4" fill="#1e293b"
+                    stroke="{% if n.is_selected %}#3b82f6{% elif n.status == 'down' %}#ffb4ab{% elif n.status == 'warning' %}#ffb95f{% elif n.status == 'up' %}#4edea3{% else %}#8c909f{% endif %}"
+                    stroke-width="{% if n.is_selected %}3{% else %}2{% endif %}"/>
+              <text x="30" y="40" text-anchor="middle" font-family="Material Symbols Outlined" font-size="22"
+                    fill="{% if n.status == 'down' %}#ffb4ab{% elif n.status == 'warning' %}#ffb95f{% elif n.status == 'up' %}#4edea3{% else %}#8c909f{% endif %}">{{ n.icon }}</text>
+              <text x="30" y="78" text-anchor="middle" fill="{% if n.status == 'down' %}#ffb4ab{% else %}#dae2fd{% endif %}" font-family="Inter" font-size="10" font-weight="bold">{{ n.label }}</text>
+            </g>
+          </a>
+        {% endfor %}
+      </svg>
+    </div>
+
+    <!-- Legend -->
+    <div class="absolute bottom-4 left-4 bg-slate-900/80 backdrop-blur-md p-3 border border-slate-700 flex gap-4 rounded">
+      <div class="flex items-center gap-2"><div class="w-3 h-0.5 bg-secondary"></div><span class="text-[10px] font-bold text-slate-300 uppercase">Healthy Link</span></div>
+      <div class="flex items-center gap-2"><div class="w-3 h-0.5 bg-tertiary"></div><span class="text-[10px] font-bold text-slate-300 uppercase">Warning</span></div>
+      <div class="flex items-center gap-2"><div class="w-3 h-0.5 bg-error"></div><span class="text-[10px] font-bold text-slate-300 uppercase">Degraded/Down</span></div>
+      <div class="flex items-center gap-2"><div class="w-3 h-0.5 bg-blue-500"></div><span class="text-[10px] font-bold text-slate-300 uppercase">Selected Path</span></div>
+    </div>
+  </div>
+
+  <!-- Connection Details Panel -->
+  <aside class="w-80 bg-surface-container border-l border-slate-800 flex flex-col shrink-0 overflow-y-auto">
+    {% if selected_device %}
+    <div class="p-4 border-b border-slate-800 bg-slate-950/30">
+      <div class="flex justify-between items-start mb-4">
+        <h3 class="font-h2 text-on-background uppercase tracking-wider">Connection Details</h3>
+        <span class="text-[10px] font-mono bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded">DEV-{{ selected_device.pk }}</span>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <p class="text-[10px] text-slate-500 font-bold uppercase mb-1">Device Node</p>
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-blue-500 text-[18px]">dns</span>
+            <span class="data-mono text-sm">{{ selected_device.name }}</span>
+          </div>
+          <p class="text-[10px] text-blue-400 ml-7 data-mono">{{ selected_device.address }}</p>
+        </div>
+        <div>
+          <p class="text-[10px] text-slate-500 font-bold uppercase mb-1">Group</p>
+          <p class="text-sm text-on-surface">{{ selected_device.group.name }}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bandwidth -->
+    <div class="p-4 border-b border-slate-800">
+      <p class="text-[10px] text-slate-500 font-bold uppercase mb-3">Bandwidth Utilisation (modelled)</p>
+      <div class="space-y-4">
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-[11px] text-slate-300">TX / Outbound</span>
+            <span class="data-mono text-[11px] text-secondary">{% if bw_tx %}{{ bw_tx }} Mbps{% else %}—{% endif %}</span>
+          </div>
+          <div class="w-full bg-slate-800 h-1 rounded-full overflow-hidden"><div class="bg-secondary h-full" style="width: {% if bw_tx %}{% widthratio bw_tx 1500 100 %}{% else %}0{% endif %}%"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-[11px] text-slate-300">RX / Inbound</span>
+            <span class="data-mono text-[11px] text-blue-400">{% if bw_rx %}{{ bw_rx }} Mbps{% else %}—{% endif %}</span>
+          </div>
+          <div class="w-full bg-slate-800 h-1 rounded-full overflow-hidden"><div class="bg-blue-400 h-full" style="width: {% if bw_rx %}{% widthratio bw_rx 1800 100 %}{% else %}0{% endif %}%"></div></div>
+        </div>
+      </div>
+
+      <!-- Latency 24h -->
+      <div class="mt-6">
+        <p class="text-[10px] text-slate-500 font-bold uppercase mb-2">Round-Trip Latency (24h)</p>
+        <div class="h-12 w-full flex items-end gap-[2px]">
+          {% for b in latency_bars %}
+            <div class="w-full {% if b.is_peak %}bg-blue-500{% else %}bg-blue-500/30{% endif %}" style="height: {{ b.pct }}%"></div>
+          {% empty %}
+            <div class="w-full text-[10px] text-slate-500 self-center">No data yet</div>
+          {% endfor %}
+        </div>
+        <div class="flex justify-between mt-1 data-mono text-[9px] text-slate-500">
+          <span>-24h</span>
+          <span>CURRENT: {% if sparkline_current_ms %}{{ sparkline_current_ms|floatformat:1 }} ms{% else %}—{% endif %}</span>
+          <span>now</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Critical Dependencies = sensors of this device -->
+    <div class="flex-1 p-4 overflow-y-auto">
+      <p class="text-[10px] text-slate-500 font-bold uppercase mb-3">Critical Dependencies · {{ dependency_rows|length }}</p>
+      <table class="w-full text-left zebra">
+        <thead class="bg-slate-950 sticky top-0">
+          <tr>
+            <th class="p-1.5 text-[9px] font-mono text-slate-500 uppercase tracking-wider">Sensor</th>
+            <th class="p-1.5 text-[9px] font-mono text-slate-500 uppercase tracking-wider">RT</th>
+            <th class="p-1.5 text-[9px] font-mono text-slate-500 uppercase tracking-wider">State</th>
+          </tr>
+        </thead>
+        <tbody class="text-[11px]">
+          {% for dep in dependency_rows %}
+          <tr>
+            <td class="p-2 data-mono text-slate-200">{{ dep.name|truncatechars:30 }}</td>
+            <td class="p-2 data-mono text-slate-400">{% if dep.rt %}{{ dep.rt|floatformat:0 }} ms{% else %}—{% endif %}</td>
+            <td class="p-2 data-mono text-{{ dep.state_color }} font-bold">{{ dep.state_label }}</td>
+          </tr>
+          {% empty %}
+          <tr><td class="p-3 text-slate-500" colspan="3">No sensors on this device.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Action -->
+    <div class="p-4 bg-slate-950/50">
+      <a href="{% url 'device_list' %}?device={{ selected_device.pk }}" class="block w-full bg-primary hover:bg-primary-container text-on-primary font-bold py-2 px-4 rounded text-xs transition-colors duration-200 uppercase tracking-widest text-center">
+        Open in Explorer
+      </a>
+    </div>
+    {% else %}
+    <!-- No selection -->
+    <div class="p-6 m-auto text-center">
+      <span class="material-symbols-outlined text-outline" style="font-size: 56px;">hub</span>
+      <h3 class="text-on-surface text-base mt-3 mb-1">No node selected</h3>
+      <p class="text-slate-500 text-sm">Click a device node on the map to inspect its sensors, latency and bandwidth.</p>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+
+<script>
+  (function () {
+    // Pan + zoom on the SVG via viewBox manipulation
+    const svg = document.getElementById('topo-svg');
+    const VB0 = svg.getAttribute('viewBox').split(' ').map(Number);
+    let vb = VB0.slice();
+    const apply = () => svg.setAttribute('viewBox', vb.join(' '));
+
+    document.getElementById('btn-zoom-in').onclick  = () => { const cx = vb[0]+vb[2]/2, cy = vb[1]+vb[3]/2; vb[2] *= 0.8; vb[3] *= 0.8; vb[0] = cx - vb[2]/2; vb[1] = cy - vb[3]/2; apply(); };
+    document.getElementById('btn-zoom-out').onclick = () => { const cx = vb[0]+vb[2]/2, cy = vb[1]+vb[3]/2; vb[2] /= 0.8; vb[3] /= 0.8; vb[0] = cx - vb[2]/2; vb[1] = cy - vb[3]/2; apply(); };
+    document.getElementById('btn-zoom-fit').onclick = () => { vb = VB0.slice(); apply(); };
+
+    let dragging = false, lastX = 0, lastY = 0;
+    svg.addEventListener('mousedown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; svg.style.cursor = 'grabbing'; });
+    window.addEventListener('mouseup', () => { dragging = false; svg.style.cursor = 'grab'; });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const dx = (e.clientX - lastX) * (vb[2] / svg.clientWidth);
+      const dy = (e.clientY - lastY) * (vb[3] / svg.clientHeight);
+      vb[0] -= dx; vb[1] -= dy;
+      lastX = e.clientX; lastY = e.clientY;
+      apply();
+    });
+    svg.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 1.1 : 0.9;
+      const cx = vb[0]+vb[2]/2, cy = vb[1]+vb[3]/2;
+      vb[2] *= factor; vb[3] *= factor;
+      vb[0] = cx - vb[2]/2; vb[1] = cy - vb[3]/2;
+      apply();
+    }, {passive: false});
+
+    // Live update node colors when sensor events arrive
+    const COLORS = {up:'#4edea3', down:'#ffb4ab', warning:'#ffb95f', unknown:'#8c909f'};
+    function paintNode(nodeEl, status) {
+      const rect = nodeEl.querySelector('rect');
+      const icon = nodeEl.querySelector('text:nth-of-type(1)');
+      const label = nodeEl.querySelector('text:nth-of-type(2)');
+      if (!rect) return;
+      nodeEl.dataset.status = status;
+      rect.setAttribute('stroke', COLORS[status] || COLORS.unknown);
+      if (icon) icon.setAttribute('fill', COLORS[status] || COLORS.unknown);
+      if (label) label.setAttribute('fill', status === 'down' ? '#ffb4ab' : '#dae2fd');
+      // brief flash via transform on the group
+      nodeEl.style.transform = (nodeEl.getAttribute('transform') || '') + ' scale(1.1)';
+      setTimeout(() => { nodeEl.style.transform = ''; }, 200);
+    }
+    document.addEventListener('netmonitor:aggregate', (e) => {
+      (e.detail.devices || []).forEach(it => {
+        const node = document.querySelector(`g.topo-node[data-node-id="d-${it.id}"]`);
+        if (node && node.dataset.status !== it.status) paintNode(node, it.status);
+      });
+    });
+  })();
+</script>
+{% endblock %}

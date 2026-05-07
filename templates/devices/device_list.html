@@ -1,0 +1,237 @@
+{% extends 'base.html' %}
+{% block title %}Explorer · NetMonitor NOC{% endblock %}
+
+{% block extra_css %}
+<style>
+  .tree-row { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 2px; cursor: pointer; }
+  .tree-row:hover { background-color: #2d3449; }
+  .tree-row.active { background-color: #2d3449; }
+  .tree-row.active .tree-name { color: #4edea3; font-weight: 600; }
+  .tree-leaf {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 8px; font-size: 12px; color: #c2c6d6;
+    border-left: 2px solid transparent;
+    cursor: pointer; transition: all .12s;
+  }
+  .tree-leaf:hover { color: #dae2fd; border-left-color: #4edea3; }
+  .tree-leaf.active { color: #dae2fd; border-left-color: #adc6ff; background: rgba(173, 198, 255, 0.08); }
+  .tree-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .tree-dot.up      { background: #4edea3; }
+  .tree-dot.down    { background: #ffb4ab; animation: pulse-dot 1.6s infinite; }
+  .tree-dot.warning { background: #ffb95f; }
+  .tree-dot.unknown { background: #8c909f; }
+  @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  .pill-counter { padding: 2px 8px; border-radius: 2px; font-size: 10px; font-weight: 700; border: 1px solid; font-family: 'JetBrains Mono', monospace; }
+  .pill-counter.up   { background: rgba(78,222,163,.10); color: #4edea3; border-color: rgba(78,222,163,.25); }
+  .pill-counter.down { background: rgba(255,180,171,.10); color: #ffb4ab; border-color: rgba(255,180,171,.25); }
+  .pill-counter.warn { background: rgba(255,185,95,.10); color: #ffb95f; border-color: rgba(255,185,95,.25); }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Content header -->
+<div class="-mx-3 -mt-3 mb-3 h-12 border-b border-outline-variant/30 px-lg flex items-center justify-between bg-surface-container-lowest">
+  <div class="flex items-center gap-sm">
+    <span class="material-symbols-outlined text-outline">lan</span>
+    <h1 class="text-lg font-semibold tracking-tight text-on-surface">Explorer · Root Cluster</h1>
+    <div class="flex ml-md gap-xs">
+      <span class="pill-counter up">{{ totals.up }} UP</span>
+      <span class="pill-counter down">{{ totals.down }} DOWN</span>
+      <span class="pill-counter warn">{{ totals.warning }} WARNING</span>
+    </div>
+  </div>
+  <div class="flex gap-sm">
+    {% if user.can_write %}
+    <a href="{% url 'device_create' %}" class="bg-primary text-on-primary text-body-sm px-md py-1 rounded-lg flex items-center gap-xs hover:bg-primary-container transition-colors font-semibold">
+      <span class="material-symbols-outlined text-sm">add_box</span>Add Device
+    </a>
+    <a href="{% url 'device_group_create' %}" class="border border-outline-variant text-on-surface text-body-sm px-md py-1 rounded-lg flex items-center gap-xs hover:bg-surface-container-high transition-colors">
+      <span class="material-symbols-outlined text-sm">create_new_folder</span>New Group
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Two-pane explorer -->
+<div class="grid grid-cols-12 gap-3 h-[calc(100vh-9rem)]">
+  <!-- Left: tree -->
+  <aside class="col-span-3 bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col">
+    {% if user.is_admin %}
+    <div class="border-b border-outline-variant/30 bg-slate-950 px-2 py-1.5 flex items-center justify-between gap-2">
+      <label class="m-0 flex items-center gap-1.5" style="text-transform:none; letter-spacing:0; font-family:'Inter';">
+        <input type="checkbox" id="dev-select-all" form="dev-bulk-form" onchange="toggleAllDevices(this)"/>
+        <span class="text-[11px] data-mono text-slate-500" id="dev-selection-count">0 selected</span>
+      </label>
+      <button type="submit" form="dev-bulk-form" class="btn-noc-danger" id="dev-bulk-btn" disabled style="padding: 4px 10px; font-size: 10px;">
+        <span class="material-symbols-outlined text-[14px]">delete_sweep</span>Delete
+      </button>
+    </div>
+    <form method="post" action="{% url 'device_bulk_delete' %}" id="dev-bulk-form" onsubmit="return confirm('Delete the selected devices? Their sensors, results, and alerts will cascade.');">
+      {% csrf_token %}
+    </form>
+    {% endif %}
+    <div class="p-2 space-y-0.5 overflow-y-auto flex-1">
+      {% for group in groups %}
+      <details open class="group">
+        <summary class="tree-row list-none">
+          <span class="material-symbols-outlined text-sm text-outline group-open:rotate-90 transition-transform">chevron_right</span>
+          <span class="material-symbols-outlined text-sm text-primary">domain</span>
+          <span class="tree-name text-body-sm">{{ group.name }}</span>
+          <span class="ml-auto text-[10px] data-mono text-slate-500">{{ group.devices.count }}</span>
+        </summary>
+        <div class="ml-4 border-l border-outline-variant/30 pl-2 space-y-0.5">
+          {% for d in group.devices.all %}
+          <div class="flex items-center gap-1">
+            {% if user.is_admin %}
+            <input type="checkbox" name="selected_ids" value="{{ d.pk }}" form="dev-bulk-form" class="dev-cb shrink-0" onchange="updateDeviceSelection()"/>
+            {% endif %}
+            <a href="?device={{ d.pk }}" data-device-id="{{ d.pk }}" class="tree-leaf flex-1 min-w-0 {% if selected_device and selected_device.pk == d.pk %}active{% endif %}">
+              <span class="tree-dot {{ d.tree_status }}"></span>
+              <span class="truncate" title="{{ d.name }} · {{ d.address }}">{{ d.name }}</span>
+            </a>
+          </div>
+          {% empty %}
+          <div class="tree-leaf text-slate-600 italic">no devices</div>
+          {% endfor %}
+        </div>
+      </details>
+      {% empty %}
+      <div class="empty-noc">
+        <span class="material-symbols-outlined">folder_off</span>
+        <p class="text-slate-500 mb-3">No device groups.</p>
+        <a href="{% url 'device_group_create' %}" class="btn-noc-primary"><span class="material-symbols-outlined text-[16px]">add</span>Create Group</a>
+      </div>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <!-- Right: sensor table for selected device -->
+  <section class="col-span-9 bg-surface border border-outline-variant overflow-hidden flex flex-col">
+    {% if selected_device %}
+    <div class="p-md border-b border-outline-variant/30 bg-surface-container-lowest flex items-center justify-between">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-blue-400 text-[20px]">dns</span>
+          <h2 class="text-base font-semibold text-on-surface">{{ selected_device.name }}</h2>
+          <span class="text-[11px] data-mono text-slate-500">{{ selected_device.get_device_type_display|upper }}</span>
+        </div>
+        <p class="text-[11px] text-slate-500 mt-0.5 ml-7 data-mono">{{ selected_device.group.name }} · <span class="text-blue-400">{{ selected_device.address }}</span> · {{ selected_device.sensors.count }} sensor{{ selected_device.sensors.count|pluralize }}</p>
+      </div>
+      <div class="flex gap-1">
+        <a href="{% url 'sensor_create' %}?device={{ selected_device.pk }}" class="btn-noc-icon" title="Add sensor"><span class="material-symbols-outlined text-[18px]">add</span></a>
+        <a href="{% url 'device_detail' selected_device.pk %}" class="btn-noc-icon" title="Device detail"><span class="material-symbols-outlined text-[18px]">open_in_new</span></a>
+        <a href="{% url 'device_edit' selected_device.pk %}" class="btn-noc-icon" title="Edit"><span class="material-symbols-outlined text-[18px]">edit</span></a>
+        <a href="{% url 'device_delete' selected_device.pk %}" class="btn-noc-icon danger" title="Delete"><span class="material-symbols-outlined text-[18px]">delete</span></a>
+      </div>
+    </div>
+    <div class="flex-1 overflow-y-auto">
+      <table class="w-full border-collapse">
+        <thead class="sticky top-0 bg-surface-container-lowest z-10">
+          <tr class="text-left border-b border-outline-variant/30">
+            <th class="px-4 py-2 font-mono text-[10px] text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-2 font-mono text-[10px] text-slate-500 uppercase tracking-wider">Sensor</th>
+            <th class="px-4 py-2 font-mono text-[10px] text-slate-500 uppercase tracking-wider">Last Value</th>
+            <th class="px-4 py-2 font-mono text-[10px] text-slate-500 uppercase tracking-wider">Uptime (24h)</th>
+            <th class="px-4 py-2 font-mono text-[10px] text-slate-500 uppercase tracking-wider w-32">Trend</th>
+            <th class="px-4 py-2 font-mono text-[10px] text-slate-500 uppercase tracking-wider w-24">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-outline-variant/10">
+          {% for row in sensor_rows %}
+          <tr data-sensor-id="{{ row.sensor.pk }}" class="hover:bg-surface-container-low transition-colors">
+            <td class="px-4 py-2">
+              <div class="flex items-center gap-2">
+                <span class="dot dot-{{ row.sensor.status }}"></span>
+                <span class="text-[11px] font-bold uppercase {% if row.sensor.status == 'up' %}text-secondary{% elif row.sensor.status == 'down' %}text-error{% elif row.sensor.status == 'warning' %}text-tertiary{% else %}text-outline{% endif %}">{{ row.sensor.status }}</span>
+              </div>
+            </td>
+            <td class="px-4 py-2">
+              <a href="{% url 'sensor_detail' row.sensor.pk %}" class="block">
+                <div class="font-semibold text-on-surface text-body-sm hover:underline">{{ row.sensor.name }}</div>
+                <div class="text-[10px] text-slate-500 mono">{{ row.sensor.type_label }}{% if row.sensor.port %} · port {{ row.sensor.port }}{% endif %}</div>
+              </a>
+            </td>
+            <td class="px-4 py-2"><span class="data-mono text-[13px] {% if row.sensor.status == 'up' %}text-secondary{% elif row.sensor.status == 'down' %}text-error{% elif row.sensor.status == 'warning' %}text-tertiary{% else %}text-on-surface{% endif %}">{{ row.value_label }}</span></td>
+            <td class="px-4 py-2"><span class="data-mono text-[12px] text-on-surface">{{ row.uptime_pct }}%</span></td>
+            <td class="px-4 py-2 w-32">
+              {% if row.sparkline %}
+              <svg class="w-full h-4 {% if row.sensor.status == 'up' %}text-secondary{% elif row.sensor.status == 'down' %}text-error{% elif row.sensor.status == 'warning' %}text-tertiary{% else %}text-outline{% endif %}" preserveAspectRatio="none" viewBox="0 0 100 20">
+                <polyline fill="none" stroke="currentColor" stroke-width="1.5" points="{{ row.sparkline }}"/>
+              </svg>
+              {% else %}
+              <span class="text-slate-600 text-[10px] data-mono">no data</span>
+              {% endif %}
+            </td>
+            <td class="px-4 py-2">
+              <div class="flex gap-0.5">
+                <a href="{% url 'sensor_detail' row.sensor.pk %}" class="btn-noc-icon" title="View"><span class="material-symbols-outlined text-[16px]">visibility</span></a>
+                <a href="{% url 'run_check' row.sensor.pk %}" class="btn-noc-icon" title="Run check"><span class="material-symbols-outlined text-[16px]">play_arrow</span></a>
+                <a href="{% url 'sensor_edit' row.sensor.pk %}" class="btn-noc-icon" title="Edit"><span class="material-symbols-outlined text-[16px]">settings_suggest</span></a>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6">
+            <div class="empty-noc">
+              <span class="material-symbols-outlined">sensors_off</span>
+              <p class="text-slate-500 mb-3">No sensors on this device yet.</p>
+              <a href="{% url 'sensor_create' %}?device={{ selected_device.pk }}" class="btn-noc-primary"><span class="material-symbols-outlined text-[16px]">add</span>Add sensor</a>
+            </div>
+          </td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-noc m-auto">
+      <span class="material-symbols-outlined">device_unknown</span>
+      <p class="text-slate-500">Select a device from the tree to view its sensors.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+<script>
+  // Live updates
+  document.addEventListener('netmonitor:sensor', (e) => {
+    const ev = e.detail;
+    // Update sensor table row if visible (selected device)
+    const row = document.querySelector(`tr[data-sensor-id="${ev.sensor_id}"]`);
+    if (row) {
+      const cells = row.children;
+      const dot = cells[0]?.querySelector('.dot');
+      if (dot) dot.className = `dot dot-${ev.status}`;
+      const statusLabel = cells[0]?.querySelector('span.text-\\[11px\\]') || cells[0]?.querySelectorAll('span')[1];
+      if (statusLabel) {
+        statusLabel.textContent = ev.status;
+        statusLabel.className = statusLabel.className.replace(/text-(secondary|error|tertiary|outline)/, '') +
+          (ev.status === 'up' ? ' text-secondary' : ev.status === 'down' ? ' text-error' : ev.status === 'warning' ? ' text-tertiary' : ' text-outline');
+      }
+      row.style.transition = 'background-color .8s';
+      row.style.backgroundColor = 'rgba(78,222,163,0.10)';
+      setTimeout(() => { row.style.backgroundColor = ''; }, 800);
+    }
+  });
+  document.addEventListener('netmonitor:aggregate', (e) => {
+    const list = e.detail.devices || [];
+    list.forEach(it => {
+      const link = document.querySelector(`a.tree-leaf[data-device-id="${it.id}"]`);
+      if (link) {
+        const dot = link.querySelector('.tree-dot');
+        if (dot) dot.className = `tree-dot ${it.status}`;
+      }
+    });
+  });
+
+  function updateDeviceSelection() {
+    const n = document.querySelectorAll('.dev-cb:checked').length;
+    document.getElementById('dev-selection-count').textContent = n + ' selected';
+    document.getElementById('dev-bulk-btn').disabled = n === 0;
+  }
+  function toggleAllDevices(masterEl) {
+    document.querySelectorAll('.dev-cb').forEach(cb => cb.checked = masterEl.checked);
+    updateDeviceSelection();
+  }
+</script>
+{% endblock %}
