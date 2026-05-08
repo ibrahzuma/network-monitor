@@ -56,7 +56,8 @@
       "Bash(curl -s -b /tmp/c8.txt -o /tmp/geo.html -w \"geo %{http_code} size=%{size_download}\\\\n\" \"http://127.0.0.1:8000/devices/map/\")",
       "Bash(curl -s -b /tmp/c8.txt \"http://127.0.0.1:8000/\")",
       "Bash(curl -s -b /tmp/op.txt \"http://127.0.0.1:8000/\" -o /tmp/op_dash.html)",
-      "Bash(curl -s -b /tmp/c8.txt \"http://127.0.0.1:8000/\" -o /tmp/adm_dash.html)"
+      "Bash(curl -s -b /tmp/c8.txt \"http://127.0.0.1:8000/\" -o /tmp/adm_dash.html)",
+      "Bash(git add *)"
     ]
   }
 }
